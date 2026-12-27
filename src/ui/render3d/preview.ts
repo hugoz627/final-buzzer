@@ -13,6 +13,10 @@ export class AthletePreview {
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
   private ath: Athlete | null = null; private mo: Motion | null = null; private yaw = -0.5; private raf = 0; private dead = false; private last = performance.now();
   private drag: { x: number; yaw: number } | null = null;
+  private spin = true;
+  /** 关掉自动转动并定住一个朝向（球队总览样张用：固定在一个好看的角度，不是一直转）。 */
+  setSpin(v: boolean) { this.spin = v; }
+  setYaw(v: number) { this.yaw = v; if (this.ath) this.ath.root.rotation.y = v; }
   constructor(canvas: HTMLCanvasElement, private asset: AthleteAsset) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.9; this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -38,7 +42,7 @@ export class AthletePreview {
   private frame = (now: number) => {
     if (this.dead) return; this.raf = requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    if (!this.drag) this.yaw += dt * 0.25;
+    if (!this.drag && this.spin) this.yaw += dt * 0.25;
     if (this.ath && this.mo) { this.ath.root.rotation.y = this.yaw; this.mo.update({ ...IDLE, dt, time: now / 1000 }); }
     this.renderer.render(this.scene, this.camera);
   };

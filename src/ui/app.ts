@@ -14,6 +14,8 @@ import { renderQuickGame } from './screens/quick';
 import { renderMini } from './screens/mini';
 import { renderRosterEditor } from './screens/rosteredit';
 import { renderCareerNew } from './screens/career-new';
+import { renderDraftNight } from './screens/draftnight';
+import { renderOverviewSample } from './screens/overview-sample';
 
 export interface Prefs { quality: 'high' | 'medium' | 'low'; muted: boolean; ctlMode: 'team' | 'single'; shotAssist: boolean; autoDefense: boolean; slowdown: boolean; quarterMin: number; difficulty: 'easy' | 'normal' | 'hard' }
 export interface App {
@@ -21,7 +23,9 @@ export interface App {
   save: GameSave | null; slot: SlotId | null; prefs: Prefs;
   /** 自定义名单编辑器做好的待开局联盟；选队页会用它代替随机联盟 */
   pendingLeague: GameSave | null;
-  go(screen: 'title' | 'new' | 'hub' | 'quick' | 'mini' | 'roster' | 'saves' | 'career'): void;
+  /** 生涯球员创建完成后、进入球队前的选秀夜回放数据 */
+  pendingCareerNight: { save: GameSave; night: import('../core/career').DraftNightInfo; slot: SlotId } | null;
+  go(screen: 'title' | 'new' | 'hub' | 'quick' | 'mini' | 'roster' | 'saves' | 'career' | 'draftnight' | 'overview-sample'): void;
   persist(): void; expBar(): void; savePrefs(): void;
 }
 
@@ -34,15 +38,17 @@ export function startApp(root: HTMLElement) {
   const qp = new URLSearchParams(location.search).get('q'); if (qp === 'high' || qp === 'medium' || qp === 'low') prefs.quality = qp;
   audio.setMuted(prefs.muted);
   const app: App = {
-    root, store, audio, touch, save: null, slot: null, prefs, pendingLeague: null,
+    root, store, audio, touch, save: null, slot: null, prefs, pendingLeague: null, pendingCareerNight: null,
     go(screen) { clear(root); screens[screen](app); app.expBar(); },
     persist() { if (app.save && app.slot) { try { saveSlot(store, app.slot, app.save); } catch (e) { toast(`存档失败：${(e as Error).message}`); } } },
     savePrefs() { store.set('fb:prefs', JSON.stringify(app.prefs)); audio.setMuted(app.prefs.muted); },
     expBar() { document.querySelectorAll('.exp-bar').forEach((e) => e.remove()); if (app.save?.mode === 'experience' && document.querySelector('.hub, .play-root')) document.body.appendChild(h('div', { class: 'exp-bar' }, '体验模式 · 与正式存档隔离 · 作弊功能已启用')); },
   };
-  const screens = { title: renderTitle, new: renderNew, hub: renderHub, quick: renderQuickGame, mini: renderMini, roster: renderRosterEditor, saves: renderSaves, career: renderCareerNew };
+  const screens = { title: renderTitle, new: renderNew, hub: renderHub, quick: renderQuickGame, mini: renderMini, roster: renderRosterEditor, saves: renderSaves, career: renderCareerNew, draftnight: renderDraftNight, 'overview-sample': renderOverviewSample };
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false });
-  app.go('title');
+  // 样张预览：?screen=overview-sample 直接打开「球队总览」重做样张，不接入正常导航（见该文件注释）
+  const devScreen = new URLSearchParams(location.search).get('screen');
+  app.go(devScreen === 'overview-sample' ? 'overview-sample' : 'title');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !('__SINGLE_FILE__' in window)) navigator.serviceWorker.register('./sw.js').catch(() => { /* 离线缓存失败不影响游玩 */ });
   (window as unknown as { __app: App }).__app = app;
 }

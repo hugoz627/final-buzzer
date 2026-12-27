@@ -103,3 +103,45 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 @media (max-width:640px) { .hub-body { padding:8px; } .card { padding:12px; } .tbl th,.tbl td { padding:4px 5px; font-size:12px; } .prow { grid-template-columns:30px 1fr 28px 40px; } .prow .st { display:none; } }
 .portrait-tip { position:absolute; left:0; right:0; top:60px; text-align:center; z-index:8; pointer-events:none; }
 .portrait-tip span { background:rgba(10,13,22,.85); border:1px solid var(--line); padding:6px 12px; border-radius:8px; font-size:13px; }
+
+/* 选秀夜 */
+.draft-row.me { background:rgba(255,213,90,.14); border-radius:6px; }
+.draft-log { padding:6px 10px; }
+
+/* 球队总览样张（dev-only，?screen=overview-sample） */
+.ovw-sample { display:flex; flex-direction:column; gap:14px; padding:14px; max-width:1100px; margin:0 auto; }
+.ovw-back { align-self:flex-start; }
+.ovw-hero { border-radius:18px; border:1px solid; padding:22px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; box-shadow:0 14px 40px rgba(0,0,0,.5); color:#fff; }
+.ovw-id { display:flex; align-items:center; gap:16px; }
+.ovw-logo { width:72px; height:72px; border-radius:50%; border:3px solid; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:900; background:rgba(0,0,0,.25); flex:none; }
+.ovw-teamname { font-size:26px; font-weight:900; letter-spacing:.5px; }
+.ovw-record { opacity:.92; font-size:14px; margin-top:4px; }
+.ovw-next { background:rgba(0,0,0,.28); border:1px solid; border-radius:14px; padding:12px 20px; text-align:center; min-width:260px; }
+.ovw-next-label { font-size:12px; opacity:.75; text-transform:uppercase; letter-spacing:1px; }
+.ovw-next-main { font-size:30px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:14px; margin:4px 0; }
+.ovw-vs-txt { font-size:16px; opacity:.7; font-weight:700; }
+.ovw-next-sub { font-size:13px; opacity:.85; margin-bottom:10px; }
+.ovw-player { display:flex; gap:20px; align-items:stretch; background:var(--bg2); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+.ovw-player-canvas { width:38%; min-width:220px; height:300px; border-radius:12px; background:#11162a; flex:none; }
+.ovw-player-info { flex:1; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+.ovw-player-tag { color:var(--acc); font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:1px; }
+.ovw-player-info h2 { font-size:30px; margin:2px 0; }
+.ovw-player-stats { display:flex; gap:32px; margin-top:16px; }
+.ovw-player-stats div { display:flex; flex-direction:column; }
+.ovw-player-stats b { font-size:30px; line-height:1; color:var(--acc2); }
+.ovw-player-stats span { font-size:12px; margin-top:4px; }
+.ovw-secondary { display:grid; grid-template-columns:2fr 1fr 1fr; gap:14px; }
+.ovw-block { background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:16px; }
+.ovw-form { display:flex; gap:6px; }
+.ovw-dot { width:14px; height:14px; border-radius:50%; display:inline-block; }
+.ovw-dot.win { background:var(--good); } .ovw-dot.loss { background:var(--bad); opacity:.75; }
+.ovw-bar { height:10px; background:var(--bg3); border-radius:6px; overflow:hidden; margin:8px 0 6px; }
+.ovw-bar i { display:block; height:100%; }
+@media (max-width:760px) {
+  .ovw-hero { flex-direction:column; align-items:stretch; text-align:center; }
+  .ovw-id { flex-direction:column; }
+  .ovw-player { flex-direction:column; }
+  .ovw-player-canvas { width:100%; height:240px; }
+  .ovw-secondary { grid-template-columns:1fr; }
+  .ovw-player-stats { justify-content:space-between; gap:12px; }
+}

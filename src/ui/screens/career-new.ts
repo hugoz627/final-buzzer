@@ -1,7 +1,7 @@
 import { h, clear } from '../dom';
 import type { App } from '../app';
 import { POSITIONS, RATING_KEYS, RATING_LABEL, SEASON_LENGTH_LABEL, type Pos, type SeasonLength } from '../../core/constants';
-import { ARCH_LABEL, BUILD_LABEL, HEIGHT_RANGE, MAX_POINTS, POINT_LABEL, cleanSpec, createCareerSave, defaultSpec, previewCareer, type Archetype, type Build, type CareerSpec, type PointGroup } from '../../core/career';
+import { ARCH_LABEL, BUILD_LABEL, HEIGHT_RANGE, MAX_POINTS, POINT_LABEL, cleanSpec, createCareerSaveWithNight, defaultSpec, previewCareer, type Archetype, type Build, type CareerSpec, type PointGroup } from '../../core/career';
 import { SLOTS, slotMeta, type SlotId } from '../../core/save';
 import { loadAthleteAsset } from '../render3d/athlete';
 import { AthletePreview } from '../render3d/preview';
@@ -69,8 +69,8 @@ export function renderCareerNew(app: App) {
       setTimeout(() => {
         try {
           app.prefs.difficulty = diff; app.savePrefs();
-          const s = createCareerSave({ seed: (Date.now() ^ 0x1d872b41) >>> 0, name: saveName || '我的生涯', spec, seasonLength: len, difficulty: diff });
-          app.save = s; app.slot = slot; app.persist(); bg.remove(); preview?.dispose(); wantPreview = false; app.go('hub');
+          const { save, night } = createCareerSaveWithNight({ seed: (Date.now() ^ 0x1d872b41) >>> 0, name: saveName || '我的生涯', spec, seasonLength: len, difficulty: diff });
+          app.pendingCareerNight = { save, night, slot }; bg.remove(); preview?.dispose(); wantPreview = false; app.go('draftnight');
         } catch (e) { bg.remove(); modal('创建失败', h('p', null, (e as Error).message), [{ label: '关闭' }]); }
       }, 30);
     };

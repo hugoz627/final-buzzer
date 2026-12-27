@@ -16,9 +16,26 @@ describe('生涯球员', () => {
     expect(s.user).toBe(p.tid); expect(s.teams[p.tid].roster).toContain(p.id);
     expect(s.phase).toBe('preseason'); expect(s.y).toBe(2028);
     expect(p.contract!.years).toBeGreaterThanOrEqual(2); expect(p.draftInfo!.pick).toBeGreaterThan(0);
-    expect(s.career!.coachEval).toBeGreaterThanOrEqual(36); expect(s.career!.draft!.tid).toBe(p.tid);
+    expect(s.career!.coachEval).toBeGreaterThanOrEqual(15); expect(s.career!.coachEval).toBeLessThanOrEqual(36); expect(s.career!.draft!.tid).toBe(p.tid);
     expect(s.teams.every((t) => !t.user)).toBe(true);           // 所有球队都是 AI 经营
     expect(s.sched.length).toBeGreaterThan(0);
+  });
+  it('普通新秀（不刻意堆点、不刻意打法取巧）：顺位、合同、上场时间要和实力相称', () => {
+    const picks: number[] = []; const trusts: number[] = []; const mins: number[] = [];
+    for (let seed = 1; seed <= 16; seed++) {
+      const sx = createCareerSave({ seed, name: 'x', spec: defaultSpec(), seasonLength: 'short' });
+      const px = careerPlayer(sx)!;
+      picks.push(sx.career!.draft!.pick); trusts.push(sx.career!.coachEval); mins.push(sx.career!.minutesGoal);
+      // 新秀合同按顺位定薪：顺位越靠后，年薪越低
+      if (px.draftInfo!.pick > 30) expect(px.contract!.salary).toBeLessThanOrEqual(2000);
+      else expect(px.contract!.salary).toBeLessThanOrEqual(13000);
+    }
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(picks.filter((v) => v <= 5).length).toBe(0);                 // 普通水平不该进前 5
+    expect(mean(picks)).toBeGreaterThan(14);                            // 平均落在首轮中后段
+    expect(picks.some((v) => v > 30)).toBe(true);                       // 多次尝试里应该出现过次轮
+    expect(Math.max(...trusts)).toBeLessThanOrEqual(36);                // 新秀教练信任不该一上来就很高
+    expect(mean(mins)).toBeLessThan(18);                                // 平均上场时间是替补水平
   });
   it('点数/打法/身材决定能力；非法设定被收敛', () => {
     const a = previewCareer({ ...defaultSpec(), arch: 'sniper', points: { shoot: 8 } });

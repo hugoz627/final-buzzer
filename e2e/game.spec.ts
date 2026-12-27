@@ -57,6 +57,29 @@ test('自定义名单：改队名 → 用它开局 → 经营界面显示新队�
   expect(errs).toEqual([]);
 });
 
+test('生涯球员：选秀夜完整走一遍（试训、预测顺位、逐个报名、念到名字、加盟球队）', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errs = collectErrors(page);
+  await page.goto('/?q=low&px=0.3');
+  await page.getByRole('button', { name: /^生涯球员/ }).click();
+  await page.getByRole('button', { name: /^开始生涯/ }).click();
+  await expect(page.getByRole('heading', { name: '试训日' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.draftnight')).toContainText('摸高');
+  await page.getByRole('button', { name: /^看球探报告/ }).click();
+  await expect(page.getByRole('heading', { name: '选秀夜前瞻' })).toBeVisible();
+  await expect(page.locator('.draftnight')).toContainText(/第 \d+–\d+ 顺位/);
+  await page.getByRole('button', { name: /^选秀夜开始/ }).click();
+  await expect(page.getByRole('heading', { name: '选秀夜' })).toBeVisible();
+  await expect(page.locator('.draft-row', { hasText: '#1' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('念到了你的名字')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.draft-row.me')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^欢迎加入/ })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: '进入球队' }).click();
+  await page.waitForSelector('.hub', { timeout: 30_000 });
+  await expect(page.locator('.hub-head')).toContainText('生涯模式');
+  expect(errs).toEqual([]);
+});
+
 test('生涯球员：创建新秀 → 选秀 → 进入他的第一个赛季 → 开赛并模拟一周', async ({ page }) => {
   test.setTimeout(240_000);
   const errs = collectErrors(page);
@@ -66,7 +89,9 @@ test('生涯球员：创建新秀 → 选秀 → 进入他的第一个赛季 →
   const name = page.locator('input[type=text]').first();
   await name.fill('<i>周凌'); await name.dispatchEvent('change');
   await page.getByRole('button', { name: /^开始生涯/ }).click();
-  await page.waitForSelector('.hub', { timeout: 120_000 });
+  await expect(page.getByRole('heading', { name: '试训日' })).toBeVisible({ timeout: 120_000 });
+  await page.getByRole('button', { name: /^跳过选秀夜/ }).click();
+  await page.waitForSelector('.hub', { timeout: 30_000 });
   await expect(page.locator('.hub-head')).toContainText('生涯模式');
   await expect(page.locator('.hub-head')).toContainText('周凌');
   await expect(page.locator('.hub img, .hub-head i')).toHaveCount(0);
