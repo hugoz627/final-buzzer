@@ -20,9 +20,9 @@ describe('实时比赛：球员站位拉开', () => {
       if (md < 0.7) overlap++;
     }
   }
-  it('球周围 3 米内平均不超过 5.2 人（含持球人），6 人以上的时间不超过 35%', () => {
-    expect(sum / n).toBeLessThan(5.2);
-    expect(ge6 / n).toBeLessThan(0.35);
+  it('球周围 3 米内平均不超过 4.6 人（含持球人），6 人以上的时间不超过 22%', () => {
+    expect(sum / n).toBeLessThan(4.6);
+    expect(ge6 / n).toBeLessThan(0.22);
   });
-  it('任意两人距离小于 0.7 米的时间不超过 6%', () => { expect(overlap / n).toBeLessThan(0.06); });
+  it('任意两人距离小于 0.7 米的时间不超过 4.5%', () => { expect(overlap / n).toBeLessThan(0.045); });
 });

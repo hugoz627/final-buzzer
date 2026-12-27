@@ -89,7 +89,7 @@ function shotValue(g: LG, shooter: LP, x: number, y: number, moving = false): nu
   const pts = kind === 'three' ? 3 : 2;
   const tac = g.sides[shooter.side].team.tactics;
   let v = p * pts + (kind === 'close' ? 0.04 : kind === 'mid' ? 0.04 : 0.02);
-  if (kind === 'three') v *= 0.985 * (0.9 + 0.2 * tac.threeRate + (tac.offense === 'perimeter' ? 0.05 : 0) + (shooter.p.tend.three - 0.4) * 0.12);
+  if (kind === 'three') v *= 1.015 * (0.9 + 0.2 * tac.threeRate + (tac.offense === 'perimeter' ? 0.05 : 0) + (shooter.p.tend.three - 0.4) * 0.12);
   if (kind === 'close') v *= tac.offense === 'inside' ? 1.06 : 1;
   return v;
 }
@@ -178,8 +178,8 @@ function keepApart(g: LG, p: LP, it: Intent) {
   for (const sd of g.sides) for (const q of sd.court) {
     if (q === p || q === p.mark || q.mark === p) continue;
     const dx = p.x - q.x, dy = p.y - q.y; const d = Math.hypot(dx, dy);
-    if (d >= 1.8) continue;
-    const w = (1.8 - d) / 1.8 * (q === g.ball.holder ? 0.5 : 1); const k = d > 0.01 ? 1 / d : 0;
+    const R = q.side === p.side ? 2.6 : 1.8; if (d >= R) continue;
+    const w = (R - d) / R * (q.side === p.side ? 1.3 : 1) * (q === g.ball.holder ? 0.5 : 1); const k = d > 0.01 ? 1 / d : 0;
     px += (k ? dx * k : 1) * w; py += (k ? dy * k : 0) * w;
   }
   if (!px && !py) return;
@@ -227,7 +227,7 @@ function offBall(g: LG, p: LP, it: Intent) {
   if (p.ai.cutT > 0) { u = 1.7; v = (p.y < HOOP_Y ? -1 : 1) * 0.6; }
   const pt = spotXY(g, p.side, u, v);
   // 防止堆在持球人身旁
-  if (holder && dist(holder, pt) < 3.3) { const [nx, ny] = normalize(pt.x - holder.x, pt.y - holder.y); pt.x = holder.x + nx * 3.5; pt.y = holder.y + ny * 3.5; }
+  if (holder && dist(holder, pt) < 4.0) { const [nx, ny] = normalize(pt.x - holder.x, pt.y - holder.y); pt.x = holder.x + nx * 4.3; pt.y = holder.y + ny * 4.3; }
   moveTo(it, p, clamp(pt.x, 0.8, COURT_L - 0.8), clamp(pt.y, 0.8, 14.2), 3.2, 0.6);
   // 无球空位：要球
   const o = openness(g, p, p.x, p.y);
