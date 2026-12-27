@@ -21,7 +21,9 @@ for (const f of files) {
   for (const r of THIRD) if (r.test(text)) problems.push(`${f}: 第三方来源 ${r}`);
 }
 // 全部提交的作者与提交者邮箱
-const log = git('log', '--all', '--format=%H|%an|%ae|%cn|%ce|%B%x00').split('\0').filter((x) => x.trim());
+// PR 的 CI 里 HEAD 是 GitHub 临时合成的合并提交（不属于仓库历史），只扫 PR 分支本身的提交
+const revs = process.env.GITHUB_EVENT_NAME === 'pull_request' ? ['HEAD^2'] : ['--all'];
+const log = git('log', ...revs, '--format=%H|%an|%ae|%cn|%ce|%B%x00').split('\0').filter((x) => x.trim());
 for (const e of log) {
   const [h, an, ae, cn, ce, ...rest] = e.trim().split('|');
   for (const mail of [ae, ce]) if (!/@users\.noreply\.github\.com$/.test(mail) && !/^noreply@github\.com$/.test(mail)) problems.push(`提交 ${h.slice(0, 8)}: 邮箱 ${mail}（${an}/${cn}）`);
