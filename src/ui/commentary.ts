@@ -1,6 +1,6 @@
 import type { LiveEvent, LP } from '../core/live/model';
 
-const lastName = (p: LP) => p.name.split(' ').slice(1).join(' ') || p.name;
+const lastName = (p: LP) => p.name;
 const pick = <T,>(a: T[], seed: number) => a[Math.abs(seed) % a.length];
 
 /** 原创解说文案。返回 null 表示不值得播报。 */

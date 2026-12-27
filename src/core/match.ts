@@ -4,7 +4,7 @@ import type { LiveTeamIn, LiveGame } from './live/engine';
 
 export function liveTeamIn(s: GameSave, tid: number, user = false): LiveTeamIn {
   const t: Team = s.teams[tid];
-  return { id: t.id, name: `${t.city}${t.nick}`, abbr: t.abbr, colors: t.colors, tactics: t.tactics, players: rosterOf(s, t), lineup: t.lineup, user, minutes: t.minutes };
+  return { id: t.id, name: `${t.city}${t.nick}`, abbr: t.abbr, short: t.nick, colors: t.colors, tactics: t.tactics, players: rosterOf(s, t), lineup: t.lineup, user, minutes: t.minutes };
 }
 
 export function boxFromLive(g: LiveGame, y: number, day: number, starters: [string[], string[]], playoff = false): BoxScore {

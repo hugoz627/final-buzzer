@@ -249,7 +249,7 @@ function startLive(ctx: HubCtx, mode: 'play' | 'coach', ctl: 'team' | 'single', 
   const title = `${s.y} 赛季 · ${s.phase === 'regular' ? `第 ${s.day + 1} 天` : '季后赛'}`;
   clear(app.root);
   const stop = mountPlay(app.root, {
-    g, mode, ctlSide: mode === 'play' ? userSide : null, userSide, audio: app.audio, touch: app.touch, title,
+    g, mode, ctlSide: mode === 'play' ? userSide : null, userSide, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title,
     onExit: (finished) => {
       stop();
       if (finished) {

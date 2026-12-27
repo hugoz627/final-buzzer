@@ -82,7 +82,7 @@ describe('联盟生成', () => {
     for (const t of s.teams) { expect(t.roster.length).toBe(14); expect(t.lineup.length).toBe(5); }
   });
   it('东西部各 15 队', () => { expect(s.teams.filter((t) => t.conf === 0).length).toBe(15); });
-  it('球员姓名唯一且非空', () => { const names = Object.values(s.players).map((p) => p.name); expect(new Set(names).size).toBe(names.length); expect(names.every((n) => n.length > 3)).toBe(true); });
+  it('球员姓名唯一且非空', () => { const names = Object.values(s.players).map((p) => p.name); expect(new Set(names).size).toBe(names.length); expect(names.every((n) => n.length >= 2)).toBe(true); });
   it('能力分布合理，薪资总额在帽附近以下', () => {
     const all = Object.values(s.players).filter((p) => p.tid >= 0).map(ovr).sort((a, b) => b - a);
     expect(all[0]).toBeGreaterThan(72); expect(all[0]).toBeLessThan(97); expect(all[all.length - 1]).toBeGreaterThan(20);

@@ -1,5 +1,6 @@
 import { h, clear } from '../dom';
-import { CourtRenderer, type Popup } from '../render/court';
+import { Court3D, type Quality } from '../render3d/court3d';
+import { Hud, type Popup } from '../render3d/hud';
 import { WebInput } from '../../platform/web/input';
 import type { AudioSink } from '../../platform/types';
 import { callTimeout, pauseGame, requestSub, resumePlay, setHumanIntent, stepLive, switchPlayer, type LiveGame } from '../../core/live/engine';
@@ -11,7 +12,7 @@ import { ovrOf } from '../../core/ability';
 
 export interface PlayOpts {
   g: LiveGame; mode: 'play' | 'coach' | 'watch'; ctlSide: 0 | 1 | null; audio: AudioSink; touch: boolean;
-  userSide: 0 | 1; title?: string; onExit: (finished: boolean) => void;
+  userSide: 0 | 1; quality?: Quality; title?: string; onExit: (finished: boolean) => void;
   onTip?: () => void;
 }
 
@@ -26,8 +27,16 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
   const overlay = h('div', { class: 'play-overlay' });
   wrap.appendChild(overlay);
   root.appendChild(wrap);
-  const ctx = canvas.getContext('2d')!;
-  const rend = new CourtRenderer(ctx);
+  const hudCv = h('canvas', { class: 'play-canvas hud-canvas', style: { position: 'absolute', inset: '0', pointerEvents: 'none' } }) as HTMLCanvasElement;
+  wrap.appendChild(hudCv);
+  let rend: Court3D;
+  try { rend = new Court3D(canvas, o.quality ?? 'medium'); }
+  catch (e) {
+    clear(root);
+    root.appendChild(h('div', { class: 'screen' }, h('div', { class: 'center' }, h('h2', null, '无法启动 3D 比赛画面'), h('p', { class: 'muted', style: { maxWidth: '480px', textAlign: 'center' } }, `你的浏览器或设备不支持 WebGL（${(e as Error).message}）。请更换最新版 Chrome / Safari / Edge，或在浏览器设置里开启「硬件加速」。经营与快速模拟仍然可用。`), h('button', { class: 'btn primary', onclick: () => o.onExit(false) }, '返回'))));
+    return () => {};
+  }
+  const hud = new Hud(hudCv, hudCv.getContext('2d')!);
   const input = new WebInput(wrap, { touch: o.touch && o.mode === 'play' });
   let dead = false;
   let state: 'intro' | 'run' | 'menu' | 'break' | 'timeout' | 'ended' | 'panel' = 'intro';
@@ -41,9 +50,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
 
   const resize = () => {
     const r = wrap.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(320, Math.floor(r.width * dpr)); canvas.height = Math.max(200, Math.floor(r.height * dpr));
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    rend.resize(canvas.width, canvas.height);
+    rend.resize(Math.max(320, r.width), Math.max(200, r.height)); hud.resize(Math.max(320, r.width), Math.max(200, r.height), dpr);
   };
   const tip = h('div', { class: 'portrait-tip' }, h('span', null, '📱 请把手机横过来，获得更大的球场和更顺手的按键'));
   wrap.appendChild(tip);
@@ -195,7 +202,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
           const pop = e.pts === 3 ? '+3' : '+2';
           popups.push({ x: e.p.x, y: e.p.y, z: 2.6, text: pop, t: 0, color: e.pts === 3 ? '#ffd55a' : '#ffffff', big: e.pts === 3 });
           const hx = e.p.x < 14 ? 0 : 1; netAnim[0] = 0; netAnim[1] = 0; netAnim[hx === 0 ? 0 : 1] = 0.7;
-          const rimX = hx === 0 ? 1.575 : 26.425; rend.burst(rimX, 7.5, 3, e.pts === 3 ? '#ffd55a' : '#ffffff', e.kind === 'dunk' ? 26 : 14, e.kind === 'dunk' ? 4.5 : 3); rend.crowdPulse(e.pts === 3 || e.kind === 'dunk' ? 1 : 0.6); if (e.kind === 'dunk') rend.shake(1.6);
+          const rimX = hx === 0 ? 1.575 : 26.425; rend.burst(rimX, 7.5, 3, e.pts === 3 ? '#ffd55a' : '#ffffff', e.kind === 'dunk' ? 26 : 14, e.kind === 'dunk' ? 4.5 : 3); rend.pulseCrowd(e.pts === 3 || e.kind === 'dunk' ? 1 : 0.6); if (e.kind === 'dunk') rend.shake(1.6);
           const mine = humanSide == null || e.p.side === humanSide;
           o.audio.play(mine ? 'cheer' : 'groan', e.pts === 3 || e.kind === 'dunk' ? 1.2 : 0.7);
           break;
@@ -249,13 +256,14 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
     for (let i = popups.length - 1; i >= 0; i--) { popups[i].t += dt; if (popups[i].t > 1.3) popups.splice(i, 1); }
     netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt);
     o.audio.setCrowd(state === 'run' ? 0.45 + Math.min(0.4, Math.abs(g.score[0] - g.score[1]) < 6 ? 0.3 : 0.1) : 0.15);
-    rend.draw(g, { time: g.time, ctlIds: ctlIds(), passHint, banner, showHud: true, hudNames: [g.sides[0].team.abbr, g.sides[1].team.abbr], popups, netAnim });
+    rend.draw(g, { dt, time: performance.now() / 1000, ctlIds: ctlIds(), passHint, netAnim });
+    hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups });
     void fmtTime;
   }
   introView();
   raf = requestAnimationFrame(frame);
   // 自动化测试钩子
-  (window as unknown as { __fb?: unknown }).__fb = { g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt) };
+  (window as unknown as { __fb?: unknown }).__fb = { frame: (dt: number) => { stepLive(g, dt); handleEvents(); for (const pp of popups) pp.t += dt; if (banner) banner.t += dt; netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt); rend.draw(g, { dt, time: g.time, ctlIds: ctlIds(), passHint, netAnim }); hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups }); }, g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt), court: rend };
 
   return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); input.dispose(); clear(root); delete (window as unknown as { __fb?: unknown }).__fb; };
 }

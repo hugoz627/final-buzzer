@@ -13,7 +13,7 @@ import { renderQuickGame } from './screens/quick';
 import { renderMini } from './screens/mini';
 import { renderRosterEditor } from './screens/rosteredit';
 
-export interface Prefs { muted: boolean; ctlMode: 'team' | 'single'; shotAssist: boolean; autoDefense: boolean; slowdown: boolean; quarterMin: number; difficulty: 'easy' | 'normal' | 'hard' }
+export interface Prefs { quality: 'high' | 'medium' | 'low'; muted: boolean; ctlMode: 'team' | 'single'; shotAssist: boolean; autoDefense: boolean; slowdown: boolean; quarterMin: number; difficulty: 'easy' | 'normal' | 'hard' }
 export interface App {
   root: HTMLElement; store: KeyValueStore; audio: AudioSink; touch: boolean;
   save: GameSave | null; slot: SlotId | null; prefs: Prefs;
@@ -25,8 +25,9 @@ export function startApp(root: HTMLElement) {
   const store = createStore();
   const audio = new WebAudio();
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-  let prefs: Prefs = { muted: false, ctlMode: 'team', shotAssist: false, autoDefense: false, slowdown: false, quarterMin: 5, difficulty: 'normal' };
+  let prefs: Prefs = { quality: touch ? 'medium' : 'high', muted: false, ctlMode: 'team', shotAssist: false, autoDefense: false, slowdown: false, quarterMin: 5, difficulty: 'normal' };
   try { const p = store.get('fb:prefs'); if (p) prefs = { ...prefs, ...JSON.parse(p) }; } catch { /* 忽略 */ }
+  const qp = new URLSearchParams(location.search).get('q'); if (qp === 'high' || qp === 'medium' || qp === 'low') prefs.quality = qp;
   audio.setMuted(prefs.muted);
   const app: App = {
     root, store, audio, touch, save: null, slot: null, prefs,

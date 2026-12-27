@@ -12,7 +12,7 @@ import {
 import { aiIntent, chooseInboundTarget, planPossession } from './ai';
 
 export interface LiveTeamIn {
-  id: number; name: string; abbr: string; colors: [string, string]; tactics: Tactics;
+  id: number; name: string; abbr: string; short?: string; colors: [string, string]; tactics: Tactics;
   players: Player[]; lineup: string[]; user?: boolean; minutes?: Record<string, number>;
 }
 export interface LiveOpts {
@@ -39,7 +39,7 @@ export function createLive(o: LiveOpts): LiveGame {
   const rules = { ...defaultRules(), ...(o.rules ?? {}) };
   const rng = new Rng(o.seed);
   const mkSide = (t: LiveTeamIn, si: 0 | 1): Side => {
-    const team: SideTeam = { id: t.id, name: t.name, abbr: t.abbr, colors: t.colors, tactics: { ...t.tactics }, user: !!t.user };
+    const team: SideTeam = { id: t.id, name: t.name, abbr: t.abbr, short: t.short ?? t.abbr, colors: t.colors, tactics: { ...t.tactics }, user: !!t.user };
     const all = t.players.filter((p) => !p.inj || p.inj.games <= 0).map((p, i) => mkLP(p, si, i));
     const starters = t.lineup.map((id) => all.find((l) => l.id === id)).filter(Boolean) as LP[];
     for (const l of all) if (starters.length < 5 && !starters.includes(l)) starters.push(l);

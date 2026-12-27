@@ -34,7 +34,7 @@ export interface LP {
 }
 
 export interface SideTeam {
-  id: number; name: string; abbr: string; colors: [string, string]; tactics: Tactics; user: boolean;
+  id: number; name: string; abbr: string; short: string; colors: [string, string]; tactics: Tactics; user: boolean;
 }
 export interface Side {
   team: SideTeam; all: LP[]; court: LP[]; timeouts: number; fouls: number; run: number; autoSubs: boolean;
