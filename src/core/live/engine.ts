@@ -61,7 +61,7 @@ export function createLive(o: LiveOpts): LiveGame {
   if (o.control) {
     const sd = sides[o.control.side];
     sd.ctlMode = o.control.mode;
-    sd.ctl = o.control.pid && sd.court.find((l) => l.id === o.control!.pid) ? o.control.pid : sd.court[0].id;
+    sd.ctl = o.control.pid && (sd.court.some((l) => l.id === o.control!.pid) || (rules.careerMode && sd.all.some((l) => l.id === o.control!.pid))) ? o.control.pid : sd.court[0].id;
   }
   g.tipSide = rng.chance(0.5) ? 0 : 1;
   for (const s of sides) s.qs = [0];
@@ -236,7 +236,7 @@ function playScore(p: LP, g: LiveGame, s: Side): number {
   const target = mins[p.id] ?? -1;
   const played = p.st.min;
   let sc = ovrLP(p) * (0.55 + 0.45 * fatigueMult(p.energy) * 1.0 + 0) + (p.energy - 60) * 0.12;
-  if (s.ctlMode === 'single' && s.ctl === p.id) sc += 14;
+  if (s.ctlMode === 'single' && s.ctl === p.id && !g.rules.careerMode) sc += 14;
   if (p.fouls >= 5) sc -= 18; else if (p.fouls === 4 && g.q < 4) sc -= 6;
   if (target >= 0) sc += (target * (g.q - 1 + (1 - g.t / GAME_QSEC)) / 4 - played) * 0.5; // 按目标分钟偏向
   return sc;

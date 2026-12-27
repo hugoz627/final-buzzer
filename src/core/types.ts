@@ -36,9 +36,12 @@ export interface Player {
   /** 选秀候选的体测与球探信息 */
   prospect?: Prospect;
   careerOf?: boolean;
+  /** 外貌（3D 球员模型用）；没有则按 id 随机 */
+  look?: Look;
   ask?: number;
   tradeReq?: boolean;
 }
+export interface Look { skin: number; hair: number; hairColor: number; face: { w: number; h: number; d: number; brow: number; browT: number } }
 export interface Prospect { combine: { reach: number; vert: number; sprint: number }; scoutPts: number; trial?: boolean; country?: string; rank?: number }
 
 export interface Tactics {
@@ -120,7 +123,28 @@ export interface Settings {
   assist: { shotAssist: boolean; autoDefense: boolean; slowdown: boolean };
 }
 
-export interface CareerState { pid: string; coachEval: number; minutesGoal: number; log: string[] }
+export type CareerRole = 'core' | 'starter' | 'rotation' | 'bench' | 'out';
+export const CAREER_ROLE_LABEL: Record<CareerRole, string> = { core: '核心', starter: '主力', rotation: '轮换', bench: '边缘', out: '板凳末端' };
+export interface CareerOffer { tid: number; salary: number; years: number; role: CareerRole; note: string }
+export type TrainIntensity = 'light' | 'normal' | 'heavy';
+export interface CareerState {
+  pid: string;
+  /** 教练信任 0–100：决定首发与上场时间 */
+  coachEval: number;
+  /** 当前目标场均分钟（教练给的） */
+  minutesGoal: number;
+  log: string[];
+  intensity?: TrainIntensity;
+  /** 已提交交易申请（球队会给出报价） */
+  tradeReq?: boolean;
+  /** 合同到期时各队报价，null 表示还没生成 */
+  offers?: CareerOffer[] | null;
+  draft?: { y: number; pick: number; tid: number; round: 1 | 2 };
+  /** 上一次要求更多出场时间的赛季天数，防止刷 */
+  askedDay?: number;
+  retired?: boolean;
+  seasons?: number;
+}
 
 export interface GameSave {
   version: number; mode: GameMode; name: string; seed: number; rng: [number, number, number, number];

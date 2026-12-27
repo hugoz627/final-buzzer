@@ -10,6 +10,7 @@ import { maybeEvents } from './events';
 import { computeAwards, updateRecords } from './history';
 import { runAiOffseason, aiDailyMoves, askFor, autoFillUser } from './market';
 import { progressAll } from './progression';
+import { applyCareerRole, careerAfterGame, careerCampEnd, resolveCareerContract } from './career-day';
 import type { BoxScore, GameSave, Player, PlayoffState, SchedGame, SeriesRec, StatLine, Team } from './types';
 import { emptyStat } from './types';
 
@@ -55,7 +56,7 @@ export function recordGame(s: GameSave, sg: SchedGame | null, box: BoxScore, rng
       addStat(po ? p.stp : p.st, bp.st);
       // 伤病
       if (s.settings.injuries && !s.flags.noInjury && bp.st.min > 0) {
-        const prob = 0.0105 * (bp.st.min / 30) * (p.age > 31 ? 1.25 : 1);
+        const prob = 0.0105 * (bp.st.min / 30) * (p.age > 31 ? 1.25 : 1) * (p.careerOf && s.career?.intensity === 'heavy' ? 1.35 : p.careerOf && s.career?.intensity === 'light' ? 0.8 : 1);
         if (rng.chance(prob)) {
           const dur = Math.max(1, Math.round(rng.weighted([2, 4, 8, 15, 30, 60], (d) => 1 / d) * rng.float(0.7, 1.4)));
           const names = dur < 4 ? '轻微扭伤' : dur < 10 ? '肌肉拉伤' : dur < 25 ? '韧带损伤' : '严重伤病';
@@ -70,6 +71,7 @@ export function recordGame(s: GameSave, sg: SchedGame | null, box: BoxScore, rng
   }
   if (!po) { applyFinanceGame(s, H, A, rng); s.played++; } else applyFinanceGame(s, H, A, rng, true);
   updateRecords(s, box);
+  if (s.career) careerAfterGame(s, box);
   s.box = box.home === s.user || box.away === s.user ? box : s.box;
 }
 
@@ -99,6 +101,7 @@ export function endOfDay(s: GameSave, rng: Rng) {
       }
     }
   }
+  if (s.career) applyCareerRole(s);
   if (s.day % 5 === 0) aiDailyMoves(s, rng);
   if (s.day % 7 === 0) for (const t of s.teams) t.strategy = strategyOf(s, t);
   maybeEvents(s, rng);
@@ -309,10 +312,12 @@ export function rosterIssues(s: GameSave): string[] {
 
 export function startCamp(s: GameSave) {
   const rng = rngOf(s);
+  if (s.career) resolveCareerContract(s);
   // 玩家球队合同到期且未续约的球员离队
   for (const p of rosterOf(s, s.user)) if (p.contract && p.contract.years <= 0) { const t = s.teams[s.user]; t.roster = t.roster.filter((x) => x !== p.id); t.lineup = t.lineup.filter((x) => x !== p.id); p.tid = -1; p.contract = null; p.ask = askFor(p); }
   s.phase = 'camp';
   progressAll(s, rng);
+  if (s.career) careerCampEnd(s, rng);
   runAiOffseason(s, rng, 'end');
   if (s.teams[s.user].roster.length < ROSTER_MIN || s.teams[s.user].roster.length > ROSTER_MAX) autoFillUser(s);
   saveRng(s, rng);
@@ -333,6 +338,7 @@ export function startNextSeason(s: GameSave) {
   generateProspects(s, rng, s.y);
   for (const t of s.teams) { t.strategy = strategyOf(s, t); t.lineup = t.user ? t.lineup.filter((id) => s.players[id]?.tid === t.id) : autoLineup(t, s.players); if (t.lineup.length < 5) t.lineup = autoLineup(t, s.players); }
   s.events = [];
+  if (s.career) applyCareerRole(s);
   saveRng(s, rng);
 }
 

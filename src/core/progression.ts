@@ -20,10 +20,10 @@ const SKILL: RatingKey[] = ['iq', 'thr', 'mid', 'ft', 'pas', 'hnd'];
 export interface GrowthResult { delta: number; parts: { age: number; train: number; play: number; mentor: number; luck: number } }
 
 /** 对单个球员做一年成长，返回成分明细（可解释）。 */
-export function growPlayer(p: Player, rng: Rng, o: { coach: number; mpg: number; mentorBonus: number }): GrowthResult {
+export function growPlayer(p: Player, rng: Rng, o: { coach: number; mpg: number; mentorBonus: number; intensity?: number }): GrowthResult {
   const youthScale = p.age <= 24 ? clamp((p.pot - ovr(p)) / 9, 0.35, 1.7) : 1;
   const age = ageDelta(p.age) * (ageDelta(p.age) > 0 ? youthScale : 1);
-  const train = (p.train === 'balanced' ? 0.1 : 0.55) * (p.pers === 'grinder' ? 1.5 : p.pers === 'playful' ? 0.6 : 1) * (p.age <= 29 ? 1 : 0.5) + (o.coach - 55) / 80;
+  const train = (p.train === 'balanced' ? 0.1 : 0.55) * (p.pers === 'grinder' ? 1.5 : p.pers === 'playful' ? 0.6 : 1) * (p.age <= 29 ? 1 : 0.5) * (o.intensity ?? 1) + (o.coach - 55) / 80;
   const play = p.age <= 24 ? clamp((o.mpg - 12) / 24, -0.5, 0.8) : p.age >= 31 ? 0 : clamp((o.mpg - 8) / 60, -0.2, 0.2);
   const luck = rng.normal(0, 1.35);
   const parts = { age, train, play, mentor: o.mentorBonus, luck };
@@ -58,7 +58,7 @@ export function progressAll(s: GameSave, rng: Rng) {
     const mentor = p.mentor && s.players[p.mentor]?.tid === p.tid ? 0.5 : 0;
     p.age++; p.exp++;
     const before = ovr(p);
-    const gr = growPlayer(p, rng, { coach, mpg, mentorBonus: mentor });
+    const gr = growPlayer(p, rng, { coach, mpg, mentorBonus: mentor, intensity: p.careerOf && s.career ? ({ light: 0.55, normal: 1, heavy: 1.5 } as const)[s.career.intensity ?? 'normal'] : 1 });
     noteFor(p, before, gr);
     if (!s.settings.injuries || true) if (p.inj && p.inj.games < 80) p.inj = null;
     p.morale = clamp(70 + (p.morale - 70) * 0.4, 30, 100);

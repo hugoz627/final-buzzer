@@ -56,3 +56,36 @@ test('自定义名单：改队名 → 用它开局 → 经营界面显示新队�
   await expect(page.locator('.hub img')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
+
+test('生涯球员：创建新秀 → 选秀 → 进入他的第一个赛季 → 开赛并模拟一周', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errs = collectErrors(page);
+  await page.goto('/?q=low&px=0.3');
+  await page.getByRole('button', { name: /^生涯球员/ }).click();
+  await expect(page.getByRole('heading', { name: /生涯球员/ })).toBeVisible();
+  const name = page.locator('input[type=text]').first();
+  await name.fill('<i>周凌'); await name.dispatchEvent('change');
+  await page.getByRole('button', { name: /^开始生涯/ }).click();
+  await page.waitForSelector('.hub', { timeout: 120_000 });
+  await expect(page.locator('.hub-head')).toContainText('生涯模式');
+  await expect(page.locator('.hub-head')).toContainText('周凌');
+  await expect(page.locator('.hub img, .hub-head i')).toHaveCount(0);
+  for (const tab of ['训练', '数据', '合同转会', '球队', '赛程排名', '历史', '存档']) { await page.locator('.tab', { hasText: tab }).click(); await expect(page.locator('.hub-body')).not.toBeEmpty(); }
+  await page.locator('.tab', { hasText: '生涯' }).click();
+  await page.getByRole('button', { name: '开始常规赛' }).click();
+  await page.getByRole('button', { name: '模拟一周' }).click();
+  await expect(page.locator('.modal-bg')).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.locator('.hub-head')).toContainText(/战绩 \d+-\d+/);
+  // 亲自上场：只控制自己，比赛画面能起来，菜单里没有换人/战术
+  const play = page.getByRole('button', { name: /^亲自上场/ });
+  if (await play.count()) {
+    await play.click(); await page.getByRole('button', { name: '开赛' }).click();
+    await page.waitForFunction(() => (window as unknown as { __fb?: { g: { sides: { ctlMode: string }[] } } }).__fb?.g.sides.some((x) => x.ctlMode === 'single'), null, { timeout: 120_000 });
+    await page.getByRole('button', { name: '开始比赛' }).click();
+    await page.waitForTimeout(400);
+    await page.locator('.pause-btn').click();
+    await expect(page.getByRole('heading', { name: '暂停' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^换人/ })).toHaveCount(0);
+  }
+  expect(errs).toEqual([]);
+});

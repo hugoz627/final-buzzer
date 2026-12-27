@@ -1,7 +1,7 @@
 /** 游戏名集中在此处，改一处即可。 */
 export const GAME_NAME = '终场哨响';
 export const GAME_NAME_EN = 'Final Buzzer';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // 场地（米）
 export const COURT_L = 28;

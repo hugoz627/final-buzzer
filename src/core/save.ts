@@ -8,7 +8,8 @@ export const FORMAT = 'final-buzzer-save';
 
 /** 版本迁移：key 为「从该版本升到下一版本」。 */
 export const migrations: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
-  // 示例：0: (r) => { r.flags = r.flags ?? {}; return r; },
+  // 1 → 2：新增生涯球员（career / Player.look 等可选字段），旧存档无需改动
+  1: (r) => r,
 };
 
 export function migrate(raw: Record<string, unknown>): GameSave {

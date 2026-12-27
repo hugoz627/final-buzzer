@@ -60,6 +60,8 @@ export interface FtState { shooter: LP; n: number; i: number; t: number; made: n
 export interface LiveRules {
   quarters: number; quarterSec: number; otSec: number; shotClock: number; difficulty: 'easy' | 'normal' | 'hard';
   shotAssist: boolean; autoDefense: boolean; slowdown: boolean; fatigue: boolean; foulsOn: boolean; timeouts: number;
+  /** 生涯模式：被控球员的上场时间完全由教练（目标分钟）决定，不给「被控球员优先上场」的偏置 */
+  careerMode?: boolean;
   /** 模式：game 正式；shoot 练习（无防守无计时）由 minigames 处理 */
 }
 export const defaultRules = (): LiveRules => ({ quarters: 4, quarterSec: 300, otSec: 300, shotClock: 24, difficulty: 'normal', shotAssist: false, autoDefense: false, slowdown: false, fatigue: true, foulsOn: true, timeouts: 5 });

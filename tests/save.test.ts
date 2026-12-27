@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createLeague } from '../src/core/league';
 import { advanceDay } from '../src/core/season';
 import { deserialize, exportSave, importSave, loadSlot, saveSlot, serialize, migrate, slotMeta } from '../src/core/save';
+import { SAVE_VERSION } from '../src/core/constants';
 import { createExperienceLeague } from '../src/core/experience';
 import { memoryStore } from '../src/platform/web/storage';
 
@@ -36,9 +37,12 @@ describe('存档', () => {
     const bad2 = JSON.parse(serialize(s)); bad2.teams[0].roster.push('nope');
     expect(() => migrate(bad2)).toThrow(/损坏/);
   });
-  it('旧版本存档会走迁移链', () => {
-    const raw = JSON.parse(serialize(s)); raw.version = 1;
-    expect(migrate(raw).version).toBe(1);
+  it('旧版本存档会走迁移链，迁移到当前版本且字段完整', () => {
+    const raw = JSON.parse(serialize(s)); raw.version = 1; delete raw.career; delete (raw.players as Record<string, { look?: unknown }>)[Object.keys(raw.players)[0]].look;
+    const migrated = migrate(raw);
+    expect(migrated.version).toBe(SAVE_VERSION);
+    expect(migrated.teams.length).toBe(30);
+    expect(() => saveSlot(memoryStore(), '1', migrated)).not.toThrow();
   });
   it('体验存档与正式存档隔离：不能互相存/导入', () => {
     const st = memoryStore();

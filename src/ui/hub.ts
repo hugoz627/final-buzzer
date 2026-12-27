@@ -15,6 +15,7 @@ import { renderSchedule, renderHistory } from './hub-league';
 import { renderTrade, renderFA, renderDraft } from './hub-market';
 import { renderExperience } from './hub-exp';
 import { renderSystem } from './hub-system';
+import { renderCareerContract, renderCareerOverview, renderCareerStats, renderCareerTeam, renderCareerTrain } from './hub-career';
 import { autoFillUser, faDay } from '../core/market';
 import { jumpTo } from '../core/experience';
 
@@ -24,6 +25,7 @@ export interface HubCtx {
   openPlayer(pid: string, opts?: { scouted?: boolean }): void;
   launchLive(mode: 'play' | 'coach'): void;
 }
+export const CAREER_TABS: [string, string][] = [['overview', '生涯'], ['train', '训练'], ['stats', '数据'], ['contract', '合同转会'], ['team', '球队'], ['schedule', '赛程排名'], ['history', '历史'], ['system', '存档']];
 export const TABS: [string, string][] = [['overview', '总览'], ['roster', '阵容'], ['tactics', '战术'], ['schedule', '赛程排名'], ['trade', '交易'], ['fa', '自由市场'], ['draft', '选秀'], ['finance', '财务'], ['history', '历史'], ['system', '存档']];
 
 export function renderHub(app: App) {
@@ -62,18 +64,24 @@ export function renderHub(app: App) {
     clear(head); clear(tabs); clear(body);
     const t = s.teams[s.user];
     const pay = payroll(s, t);
-    head.append(
-      h('button', { class: 'btn small', onclick: () => { app.persist(); app.go('title'); } }, '☰ 主菜单'),
-      h('span', { class: 'tm-badge', style: { background: t.colors[0] } }),
+    if (s.career) {
+      const cp = s.players[s.career.pid];
+      head.append(
+        h('button', { class: 'btn small', onclick: () => { app.persist(); app.go('title'); } }, '☰ 主菜单'),
+        h('span', { class: 'tm-badge', style: { background: t.colors[0] } }),
+        h('div', null, h('b', { style: { fontSize: '17px' } }, `${cp.name} · ${teamName(t)}`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${s.y} 赛季 · ${PHASE_LABEL[s.phase]}${s.phase === 'regular' ? ` 第 ${Math.min(s.day + 1, seasonLenOf(s))} 天` : ''} · 生涯模式`)),
+        h('span', { class: 'pill' }, `战绩 ${t.rec.w}-${t.rec.l}`), h('span', { class: 'pill' }, `教练信任 ${Math.round(s.career.coachEval)}`), h('span', { class: 'pill' }, cp.contract ? `合同 ${fmtMoney(cp.contract.salary)} × ${cp.contract.years}年` : '无合同'), h('span', { class: 'grow' }));
+    } else head.append(
+      h('button', { class: 'btn small', onclick: () => { app.persist(); app.go('title'); } }, '☰ 主菜单'),      h('span', { class: 'tm-badge', style: { background: t.colors[0] } }),
       h('div', null, h('b', { style: { fontSize: '17px' } }, teamName(t)), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${s.y} 赛季 · ${PHASE_LABEL[s.phase]}${s.phase === 'regular' ? ` 第 ${Math.min(s.day + 1, s.sched.length ? seasonLenOf(s) : 0)}/${seasonLenOf(s)} 天` : ''}`)),
       h('span', { class: 'pill' }, `战绩 ${t.rec.w}-${t.rec.l}`),
       h('span', { class: `pill ${pay > TAX_LINE ? 'red' : pay > SALARY_CAP ? 'warn' : ''}`, title: `工资帽 ${fmtMoney(SALARY_CAP)}，奢侈税线 ${fmtMoney(TAX_LINE)}` }, `薪资 ${fmtMoney(pay)} / 帽 ${fmtMoney(SALARY_CAP)}`),
       h('span', { class: 'pill' }, `资金 ${fmtMoney(t.fin.cash)}`),
       h('span', { class: 'badge-exp', style: { display: s.mode === 'experience' ? '' : 'none' } }, '体验模式'),
       h('span', { class: 'grow' }));
-    const list = s.mode === 'experience' ? [...TABS.slice(0, 9), ['exp', '体验'] as [string, string], TABS[9]] : TABS;
+    const list = s.career ? CAREER_TABS : s.mode === 'experience' ? [...TABS.slice(0, 9), ['exp', '体验'] as [string, string], TABS[9]] : TABS;
     for (const [k, label] of list) tabs.appendChild(h('div', { class: `tab ${tab === k ? 'on' : ''}`, role: 'tab', onclick: () => ctx.go(k) }, label));
-    const view = { overview: renderOverview, roster: renderRoster, tactics: renderTactics, schedule: renderSchedule, trade: renderTrade, fa: renderFA, draft: renderDraft, finance: renderFinance, history: renderHistory, system: renderSystem, exp: renderExperience }[tab] ?? renderOverview;
+    const view = s.career ? ({ overview: renderCareerOverview, train: renderCareerTrain, stats: renderCareerStats, contract: renderCareerContract, team: renderCareerTeam, schedule: renderSchedule, history: renderHistory, system: renderSystem } as Record<string, (c: HubCtx) => HTMLElement>)[tab] ?? renderCareerOverview : { overview: renderOverview, roster: renderRoster, tactics: renderTactics, schedule: renderSchedule, trade: renderTrade, fa: renderFA, draft: renderDraft, finance: renderFinance, history: renderHistory, system: renderSystem, exp: renderExperience }[tab] ?? renderOverview;
     body.appendChild(view(ctx));
     app.expBar();
   }
@@ -215,6 +223,7 @@ function launchLive(ctx: HubCtx, mode: 'play' | 'coach') {
   const user = s.teams[s.user];
   const players = rosterOf(s, user).filter((p) => !p.inj).sort((a, b) => b.r.fin + b.r.thr + b.r.hnd - (a.r.fin + a.r.thr + a.r.hnd));
   let ctl: 'team' | 'single' = prefs.ctlMode; let pid = players[0]?.id ?? '';
+  if (s.career) { ctl = 'single'; pid = s.career.pid; }
   const form = h('div', null);
   const draw = () => {
     clear(form);
@@ -222,8 +231,8 @@ function launchLive(ctx: HubCtx, mode: 'play' | 'coach') {
       h('div', { class: 'row' }, h('label', null, '每节时长 ', h('select', { onchange: (e: Event) => { prefs.quarterMin = Number((e.target as HTMLSelectElement).value); } }, ...[1, 2, 3, 5, 8, 12].map((m) => h('option', { value: m, ...(m === prefs.quarterMin ? { selected: true } : {}) }, `${m} 分钟`)))),
         h('label', null, '难度 ', h('select', { onchange: (e: Event) => { prefs.difficulty = (e.target as HTMLSelectElement).value as 'easy' | 'normal' | 'hard'; } }, ...([['easy', '轻松'], ['normal', '标准'], ['hard', '硬核']] as const).map(([k, t]) => h('option', { value: k, ...(k === prefs.difficulty ? { selected: true } : {}) }, t))))),
       mode === 'play' ? h('div', null,
-        h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', null, '操作方式：'), h('button', { class: `chip ${ctl === 'team' ? 'on' : ''}`, onclick: () => { ctl = 'team'; draw(); } }, '控制全队（可切人）'), h('button', { class: `chip ${ctl === 'single' ? 'on' : ''}`, onclick: () => { ctl = 'single'; draw(); } }, '只控制一名球员')),
-        ctl === 'single' ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', null, '球员：'), h('select', { onchange: (e: Event) => { pid = (e.target as HTMLSelectElement).value; } }, ...players.map((p) => h('option', { value: p.id, ...(p.id === pid ? { selected: true } : {}) }, `${p.pos} ${p.name}`)))) : null,
+        s.career ? h('p', { class: 'muted' }, '生涯模式：你只控制自己的球员，上场时间由教练决定；你在场下时只能观看。') : h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', null, '操作方式：'), h('button', { class: `chip ${ctl === 'team' ? 'on' : ''}`, onclick: () => { ctl = 'team'; draw(); } }, '控制全队（可切人）'), h('button', { class: `chip ${ctl === 'single' ? 'on' : ''}`, onclick: () => { ctl = 'single'; draw(); } }, '只控制一名球员')),
+        ctl === 'single' && !s.career ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', null, '球员：'), h('select', { onchange: (e: Event) => { pid = (e.target as HTMLSelectElement).value; } }, ...players.map((p) => h('option', { value: p.id, ...(p.id === pid ? { selected: true } : {}) }, `${p.pos} ${p.name}`)))) : null,
         h('div', { class: 'tgls', style: { marginTop: '8px' } },
           ...([['shotAssist', '投篮时机辅助（放宽绿区）'], ['autoDefense', '自动防守'], ['slowdown', '降速']] as const).map(([k, t]) => h('label', { class: 'tgl' }, h('input', { type: 'checkbox', ...(prefs[k] ? { checked: true } : {}), onchange: (e: Event) => { prefs[k] = (e.target as HTMLInputElement).checked; } }), t)))) : null].filter((x): x is HTMLDivElement => !!x));
   };
@@ -243,13 +252,13 @@ function startLive(ctx: HubCtx, mode: 'play' | 'coach', ctl: 'team' | 'single', 
   const starters: [string[], string[]] = [s.teams[gm.h].lineup.slice(), s.teams[gm.a].lineup.slice()];
   const g: LiveGame = createLive({
     home, away, seed,
-    rules: { quarterSec: app.prefs.quarterMin * 60, difficulty: app.prefs.difficulty, shotAssist: app.prefs.shotAssist, autoDefense: app.prefs.autoDefense, slowdown: app.prefs.slowdown, fatigue: s.settings.fatigue && !s.flags.noFatigue },
+    rules: { quarterSec: app.prefs.quarterMin * 60, difficulty: app.prefs.difficulty, shotAssist: app.prefs.shotAssist, autoDefense: app.prefs.autoDefense, slowdown: app.prefs.slowdown, fatigue: s.settings.fatigue && !s.flags.noFatigue, careerMode: !!s.career },
     control: mode === 'play' ? { side: userSide, mode: ctl, pid } : null,
   });
   const title = `${s.y} 赛季 · ${s.phase === 'regular' ? `第 ${s.day + 1} 天` : '季后赛'}`;
   clear(app.root);
   const stop = mountPlay(app.root, {
-    g, mode, ctlSide: mode === 'play' ? userSide : null, userSide, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title,
+    g, mode, ctlSide: mode === 'play' ? userSide : null, userSide, career: !!s.career, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title,
     onExit: (finished) => {
       stop();
       if (finished) {

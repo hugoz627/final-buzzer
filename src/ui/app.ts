@@ -13,6 +13,7 @@ import { renderHub } from './hub';
 import { renderQuickGame } from './screens/quick';
 import { renderMini } from './screens/mini';
 import { renderRosterEditor } from './screens/rosteredit';
+import { renderCareerNew } from './screens/career-new';
 
 export interface Prefs { quality: 'high' | 'medium' | 'low'; muted: boolean; ctlMode: 'team' | 'single'; shotAssist: boolean; autoDefense: boolean; slowdown: boolean; quarterMin: number; difficulty: 'easy' | 'normal' | 'hard' }
 export interface App {
@@ -20,7 +21,7 @@ export interface App {
   save: GameSave | null; slot: SlotId | null; prefs: Prefs;
   /** 自定义名单编辑器做好的待开局联盟；选队页会用它代替随机联盟 */
   pendingLeague: GameSave | null;
-  go(screen: 'title' | 'new' | 'hub' | 'quick' | 'mini' | 'roster' | 'saves'): void;
+  go(screen: 'title' | 'new' | 'hub' | 'quick' | 'mini' | 'roster' | 'saves' | 'career'): void;
   persist(): void; expBar(): void; savePrefs(): void;
 }
 
@@ -39,7 +40,7 @@ export function startApp(root: HTMLElement) {
     savePrefs() { store.set('fb:prefs', JSON.stringify(app.prefs)); audio.setMuted(app.prefs.muted); },
     expBar() { document.querySelectorAll('.exp-bar').forEach((e) => e.remove()); if (app.save?.mode === 'experience' && document.querySelector('.hub, .play-root')) document.body.appendChild(h('div', { class: 'exp-bar' }, '体验模式 · 与正式存档隔离 · 作弊功能已启用')); },
   };
-  const screens = { title: renderTitle, new: renderNew, hub: renderHub, quick: renderQuickGame, mini: renderMini, roster: renderRosterEditor, saves: renderSaves };
+  const screens = { title: renderTitle, new: renderNew, hub: renderHub, quick: renderQuickGame, mini: renderMini, roster: renderRosterEditor, saves: renderSaves, career: renderCareerNew };
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false });
   app.go('title');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !('__SINGLE_FILE__' in window)) navigator.serviceWorker.register('./sw.js').catch(() => { /* 离线缓存失败不影响游玩 */ });
@@ -61,6 +62,7 @@ function renderTitle(app: App) {
       last ? btn('继续游戏', () => { const s = loadSlot(app.store, last); if (s) { app.save = s; app.slot = last; app.go('hub'); } }, 'primary big') : null,
       btn('新游戏', () => app.go('new'), last ? '' : 'primary big'),
       btn('体验模式（作弊 / 跳转 / 与正式存档隔离）', () => { const m = slotMeta(app.store, 'exp'); if (m) { const s = loadSlot(app.store, 'exp'); if (s) { modal('体验模式', h('p', null, '发现已有体验存档。'), [{ label: '继续体验', cls: 'primary', fn: () => { app.save = s; app.slot = 'exp'; app.go('hub'); } }, { label: '新建体验（覆盖）', fn: () => app.go('new') }, { label: '取消' }]); return; } } app.go('new'); }),
+      btn('生涯球员：自建新秀，选秀、训练、打自己的比赛', () => app.go('career')),
       btn('快速比赛', () => app.go('quick')),
       btn('小游戏：投篮练习 / 三分大赛', () => app.go('mini')),
       btn('自定义名单（改队名 / 球员 / 配色 / 能力，导入导出 JSON）', () => app.go('roster')),

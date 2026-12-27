@@ -237,8 +237,8 @@ export class Court3D {
     const build = p.pos === 'C' || p.pos === 'PF' ? 'big' : p.pos === 'PG' || p.pos === 'SG' ? 'guard' : 'wing';
     const spec: AthleteSpec = {
       height: p.h / 100, build, bulk: ((hs >>> 3) % 9) / 4 - 1,
-      skin: skinOf(hs), face: faceOf(hs), jersey: sc[0], shorts: sc[1], trim: sc[2], shoe: [0xf2f2f2, 0x14161c, 0xff5a3c, 0x3cc4ff, 0xffd23c][(hs >>> 12) % 5], sock: sc[3],
-      hair: [1, 1, 2, 2, 0, 3, 4, 5, 2, 1][(hs >>> 5) % 10], hairColor: HAIRS[(hs >>> 17) % HAIRS.length], lefty: (hs >>> 9) % 7 === 0, number: p.num,
+      skin: p.p.look?.skin ?? skinOf(hs), face: p.p.look?.face ?? faceOf(hs), jersey: sc[0], shorts: sc[1], trim: sc[2], shoe: [0xf2f2f2, 0x14161c, 0xff5a3c, 0x3cc4ff, 0xffd23c][(hs >>> 12) % 5], sock: sc[3],
+      hair: p.p.look?.hair ?? [1, 1, 2, 2, 0, 3, 4, 5, 2, 1][(hs >>> 5) % 10], hairColor: p.p.look?.hairColor ?? HAIRS[(hs >>> 17) % HAIRS.length], lefty: (hs >>> 9) % 7 === 0, number: p.num,
     };
     const rig = buildAthlete(this.asset, spec); this.scene.add(rig.root);
     const mo = new Motion(rig);

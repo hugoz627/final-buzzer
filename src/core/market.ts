@@ -179,7 +179,7 @@ export function reSign(s: GameSave, pid: string, salary: number, years: number):
 }
 
 // ---------- AI ----------
-function worstPlayer(s: GameSave, t: Team): Player | undefined { return rosterOf(s, t).sort((a, b) => playerValue(a, 'middle') - playerValue(b, 'middle'))[0]; }
+function worstPlayer(s: GameSave, t: Team): Player | undefined { return rosterOf(s, t).filter((p) => !p.careerOf).sort((a, b) => playerValue(a, 'middle') - playerValue(b, 'middle'))[0]; }
 
 function aiSign(_s: GameSave, t: Team, p: Player, years?: number) {
   const sal = Math.max(MIN_SALARY, p.ask ?? askFor(p));
@@ -206,6 +206,7 @@ export function runAiOffseason(s: GameSave, rng: Rng, stage: 'start' | 'end') {
   if (stage === 'start') {
     for (const p of Object.values(s.players)) {
       if (p.tid < 0 || !p.contract) continue;
+      if (p.draftInfo && p.draftInfo.y === s.y) continue;   // 刚选上的新秀合同从新赛季才开始算
       p.contract.years -= 1;
     }
     for (const t of s.teams) {
@@ -213,7 +214,7 @@ export function runAiOffseason(s: GameSave, rng: Rng, stage: 'start' | 'end') {
       if (t.user) continue;
       const ps = rosterOf(s, t).sort((a, b) => ovr(b) - ovr(a));
       for (const p of ps) {
-        if (!p.contract || p.contract.years > 0) continue;
+        if (!p.contract || p.contract.years > 0 || p.careerOf) continue;
         const rank = ps.indexOf(p);
         const chance = clamp(0.25 + (rank < 3 ? 0.5 : rank < 8 ? 0.28 : 0) - (p.age > 33 ? 0.25 : 0) + (t.strategy === 'rebuild' && p.age > 29 ? -0.25 : 0), 0.05, 0.95);
         const ask = askFor(p);

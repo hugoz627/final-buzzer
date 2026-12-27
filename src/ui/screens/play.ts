@@ -13,7 +13,7 @@ import { ovrOf } from '../../core/ability';
 
 export interface PlayOpts {
   g: LiveGame; mode: 'play' | 'coach' | 'watch'; ctlSide: 0 | 1 | null; audio: AudioSink; touch: boolean;
-  userSide: 0 | 1; quality?: Quality; title?: string; onExit: (finished: boolean) => void;
+  userSide: 0 | 1; career?: boolean; quality?: Quality; title?: string; onExit: (finished: boolean) => void;
   onTip?: () => void;
 }
 
@@ -119,13 +119,13 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
     setOverlay(h('div', { class: 'card menu' },
       h('h3', null, '暂停'),
       btn('继续', () => closeMenu(), 'primary'),
-      btn('换人 / 战术', () => openCoach(side, 'menu')),
-      btn(`叫暂停（剩 ${g.sides[side].timeouts}）`, () => { closeMenu(true); callTimeout(g, side); if (g.phase === 'timeout') openTimeout(side); }),
+      o.career ? null : btn('换人 / 战术', () => openCoach(side, 'menu')),
+      o.career ? null : btn(`叫暂停（剩 ${g.sides[side].timeouts}）`, () => { closeMenu(true); callTimeout(g, side); if (g.phase === 'timeout') openTimeout(side); }),
       o.mode === 'play' ? h('div', { class: 'tgls' },
         tgl('投篮时机辅助（放宽绿区）', () => g.rules.shotAssist, (v) => { g.rules.shotAssist = v; }),
         tgl('自动防守', () => g.rules.autoDefense, (v) => { g.rules.autoDefense = v; }),
         tgl('降速（慢动作比赛）', () => g.rules.slowdown, (v) => { g.rules.slowdown = v; }),
-        tgl('自动换人', () => g.sides[side].autoSubs, (v) => { g.sides[side].autoSubs = v; })) : tgl('自动换人', () => g.sides[side].autoSubs, (v) => { g.sides[side].autoSubs = v; }),
+        o.career ? null : tgl('自动换人', () => g.sides[side].autoSubs, (v) => { g.sides[side].autoSubs = v; })) : tgl('自动换人', () => g.sides[side].autoSubs, (v) => { g.sides[side].autoSubs = v; }),
       tgl('静音', () => false, (v) => o.audio.setMuted(v)),
       btn('放弃比赛并退出', () => { if (confirm('比赛结果将不会记录，确定退出吗？')) o.onExit(false); }, 'danger')));
   }
@@ -171,7 +171,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
     const qLabel = g.q > g.rules.quarters ? '加时赛' : `第 ${g.q - 1} 节结束`;
     setOverlay(h('div', { class: 'card' }, h('h3', null, qLabel),
       h('div', { class: 'bigscore' }, h('span', null, g.sides[0].team.abbr), h('b', null, `${g.score[0]} : ${g.score[1]}`), h('span', null, g.sides[1].team.abbr)),
-      btn('换人 / 战术', () => openCoach(side, 'break')),
+      o.career ? null : btn('换人 / 战术', () => openCoach(side, 'break')),
       btn('继续', () => { setOverlay(); state = 'run'; resumePlay(g); }, 'primary')));
   }
 
@@ -245,7 +245,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
     if (state === 'run') {
       if (f.pausePressed) openMenu();
       else {
-        if (f.timeoutPressed && o.ctlSide != null) { if (callTimeout(g, o.ctlSide)) openTimeout(o.ctlSide); }
+        if (f.timeoutPressed && o.ctlSide != null && !o.career) { if (callTimeout(g, o.ctlSide)) openTimeout(o.ctlSide); }
         if (o.ctlSide != null) {
           if (f.switchPressed || (f.cPressed && labelsFor(g, o.ctlSide).c === '换人')) switchPlayer(g, o.ctlSide);
           setHumanIntent(g, o.ctlSide, intentFromControl(g, o.ctlSide, { mx: f.mx, my: f.my, sprint: f.sprint, a: f.a, bPressed: f.bPressed, cPressed: f.cPressed && labelsFor(g, o.ctlSide).c !== '换人' }));
@@ -271,7 +271,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
     netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt);
     o.audio.setCrowd(state === 'run' ? 0.45 + Math.min(0.4, Math.abs(g.score[0] - g.score[1]) < 6 ? 0.3 : 0.1) : 0.15);
     rend.draw(g, { dt, time: performance.now() / 1000, ctlIds: ctlIds(), passHint, netAnim });
-    hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups });
+    hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups, label: o.career && o.ctlSide != null && !controlled(g, o.ctlSide) ? '你在场下，等教练安排你上场' : null });
     void fmtTime;
   }
   introView();
