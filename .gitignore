@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.env*
+.DS_Store
+# 自定义名单只留在本机
+*.roster.local.json
