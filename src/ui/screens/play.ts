@@ -187,7 +187,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
         case 'whistle': o.audio.play('whistle'); break;
         case 'buzzer': o.audio.play('buzzer'); break;
         case 'pass': o.audio.play('pass'); break;
-        case 'block': o.audio.play('block'); popups.push({ x: e.by.x, y: e.by.y, z: 2.4, text: '盖帽!', t: 0, color: '#ff8a6b', big: true }); break;
+        case 'block': o.audio.play('block'); rend.burst(e.by.x, e.by.y, 2.6, '#ff8a6b', 14, 3.5); rend.shake(1.2); popups.push({ x: e.by.x, y: e.by.y, z: 2.4, text: '盖帽!', t: 0, color: '#ff8a6b', big: true }); break;
         case 'steal': o.audio.play('steal'); popups.push({ x: e.p.x, y: e.p.y, z: 2.3, text: '抢断', t: 0, color: '#7fd1ff' }); break;
         case 'dunk': o.audio.play('dunk'); break;
         case 'crossover': o.audio.play('squeak'); if (e.beat) popups.push({ x: e.p.x, y: e.p.y, z: 2.3, text: '晃开!', t: 0, color: '#c8ffd9' }); break;
@@ -195,6 +195,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
           const pop = e.pts === 3 ? '+3' : '+2';
           popups.push({ x: e.p.x, y: e.p.y, z: 2.6, text: pop, t: 0, color: e.pts === 3 ? '#ffd55a' : '#ffffff', big: e.pts === 3 });
           const hx = e.p.x < 14 ? 0 : 1; netAnim[0] = 0; netAnim[1] = 0; netAnim[hx === 0 ? 0 : 1] = 0.7;
+          const rimX = hx === 0 ? 1.575 : 26.425; rend.burst(rimX, 7.5, 3, e.pts === 3 ? '#ffd55a' : '#ffffff', e.kind === 'dunk' ? 26 : 14, e.kind === 'dunk' ? 4.5 : 3); rend.crowdPulse(e.pts === 3 || e.kind === 'dunk' ? 1 : 0.6); if (e.kind === 'dunk') rend.shake(1.6);
           const mine = humanSide == null || e.p.side === humanSide;
           o.audio.play(mine ? 'cheer' : 'groan', e.pts === 3 || e.kind === 'dunk' ? 1.2 : 0.7);
           break;
@@ -254,7 +255,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
   introView();
   raf = requestAnimationFrame(frame);
   // 自动化测试钩子
-  (window as unknown as { __fb?: unknown }).__fb = { g, state: () => state, start: () => startRun(), menu: () => openMenu() };
+  (window as unknown as { __fb?: unknown }).__fb = { g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt) };
 
   return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); input.dispose(); clear(root); delete (window as unknown as { __fb?: unknown }).__fb; };
 }

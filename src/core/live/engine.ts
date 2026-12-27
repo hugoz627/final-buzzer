@@ -30,7 +30,7 @@ function mkLP(p: Player, side: 0 | 1, idx: number): LP {
     x: 0, y: 0, vx: 0, vy: 0, fx: side === 0 ? 1 : -1, fy: 0, energy: 100, onCourt: false, fouls: 0, out: false,
     st: emptyStat(), minF: 0, act: 'none', actT: 0, actDur: 0, meter: 0, shotKind: 'mid', prevShoot: false, shotTarget: 0,
     stun: 0, slow: 0, burst: 0, jumpT: 0, jumpCd: 0, stealCd: 0, moveCd: 0, carryT: 0, mark: null, hist: [],
-    ai: { t: 0, spot: '', cutT: 0, stealT: 0, dec: 0, pnr: 0, wantT: 0 }, intent: noIntent(), asstFrom: null, pm: 0, sub: false, face: 0, stride: 0, spotX: 0, spotY: 0,
+    ai: { t: 0, spot: '', cutT: 0, stealT: 0, dec: 0, pnr: 0, wantT: 0 }, intent: noIntent(), asstFrom: null, pm: 0, sub: false, face: 0, stride: 0, spotX: 0, spotY: 0, anim: { follow: 0, pass: 0, swipe: 0, land: 0 },
   };
 }
 export const ovrLP = (p: LP) => ovrOf(p.r, p.h);
@@ -426,6 +426,7 @@ function updateControl(g: LiveGame, dt: number) {
 function move(g: LiveGame, p: LP, dt: number, gdt: number, running: boolean) {
   const it = p.intent;
   p.ai.wantT = Math.max(0, p.ai.wantT - dt);
+  p.anim.follow = Math.max(0, p.anim.follow - dt); p.anim.pass = Math.max(0, p.anim.pass - dt); p.anim.swipe = Math.max(0, p.anim.swipe - dt); p.anim.land = Math.max(0, p.anim.land - dt);
   p.stun = Math.max(0, p.stun - dt); p.slow = Math.max(0, p.slow - dt); p.burst = Math.max(0, p.burst - dt);
   p.jumpT = Math.max(0, p.jumpT - dt); p.jumpCd = Math.max(0, p.jumpCd - dt); p.stealCd = Math.max(0, p.stealCd - dt); p.moveCd = Math.max(0, p.moveCd - dt);
   let mx = it.mx, my = it.my;
@@ -521,7 +522,7 @@ function actions(g: LiveGame, p: LP, dt: number) {
   }
   // 抢断
   if (it.steal && p.stealCd <= 0 && live && p.act === 'none') {
-    p.stealCd = 1.0;
+    p.stealCd = 1.0; p.anim.swipe = 0.3;
     const h = b.holder;
     if (h && h.side !== p.side && dist(h, p) < 1.5 && h.act === 'none') {
       const toward = ((h.x - p.x) * p.fx + (h.y - p.y) * p.fy) / Math.max(0.1, dist(h, p));
@@ -637,7 +638,7 @@ function launchShot(g: LiveGame, p: LP, timing: number) {
     peak: kind === 'dunk' ? 0.1 : kind === 'close' ? 0.9 : 0.9 + d * 0.1, timing, open: o.open, pts, dist: d, blocker, fromX: p.x, fromY: p.y,
   };
   g.ball.mode = 'shot'; g.ball.holder = null; g.ball.shot = info; g.ball.lastTouch = p; g.shotsInAir++;
-  p.act = 'none'; p.actT = 0; p.meter = 0;
+  p.act = 'none'; p.actT = 0; p.meter = 0; p.anim.follow = 0.5; p.anim.land = 0.25;
   if (blocked && blocker) {
     blocker.st.blk++; emit(g, { k: 'block', p, by: blocker });
     // 封盖：球在近处弹开
@@ -747,6 +748,7 @@ function launchPass(g: LiveGame, p: LP, idx: number) {
   b.mode = 'pass'; b.holder = null; b.passer = p; b.target = intercepted ?? target; b.passT = 0; b.passDur = dur; b.fromX = p.x; b.fromY = p.y;
   b.icpt = intercepted; b.err = error;
   b.lastTouch = p;
+  p.anim.pass = 0.3;
   emit(g, { k: 'pass', from: p, to: target });
 }
 

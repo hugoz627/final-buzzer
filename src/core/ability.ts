@@ -80,13 +80,13 @@ export function blockProb(blkR: number, jmpR: number, hDiffCm: number, dist: num
 }
 /** 断球概率（贴身抢断一次尝试） */
 export function stealProb(stlR: number, iqR: number, handlerHnd: number, handlerIq: number): number {
-  return clamp(0.03 + 0.0028 * (stlR - handlerHnd) + 0.0010 * (iqR - handlerIq) + 0.0006 * stlR, 0.01, 0.26);
+  return clamp(0.024 + 0.0026 * (stlR - handlerHnd) + 0.0010 * (iqR - handlerIq) + 0.0006 * stlR, 0.01, 0.26);
 }
 /** 传球线上断球概率 */
 export function interceptProb(stlR: number, iqR: number, dist: number, passerPas: number, passerIq: number): number {
   if (dist > 1.5) return 0;
   const near = 1 - dist / 1.5;
-  return clamp((0.020 + 0.0016 * stlR + 0.0006 * iqR - 0.0010 * passerPas - 0.0005 * passerIq) * near * 0.3, 0, 0.3);
+  return clamp((0.020 + 0.0016 * stlR + 0.0006 * iqR - 0.0010 * passerPas - 0.0005 * passerIq) * near * 0.2, 0, 0.3);
 }
 /** 传球失误（无防守者介入时的手滑） */
 export function passErrorProb(pasR: number, iqR: number, dist: number, pressure: number): number {

@@ -30,6 +30,7 @@ export interface LP {
   asstFrom: { pid: string; t: number } | null;
   pm: number; sub: boolean; face: number; stride: number;
   spotX: number; spotY: number;
+  anim: { follow: number; pass: number; swipe: number; land: number };
 }
 
 export interface SideTeam {

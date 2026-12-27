@@ -17,6 +17,12 @@ export class CourtRenderer {
   private camX = COURT_L / 2;
   private W = 800; private H = 450; private ppm = 60; private floorTop = 100; private floorH = 300;
   private trail: { x: number; y: number; z: number }[] = [];
+  private parts: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; col: string }[] = [];
+  private shakeAmp = 0; private pulse = 0; private lastT = 0;
+  /** 进球/盖帽的粒子与镜头抖动 */
+  burst(x: number, y: number, z: number, col: string, n = 16, speed = 3) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = speed * (0.4 + Math.random()); this.parts.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.5, vz: 1 + Math.random() * s, t: 0, life: 0.5 + Math.random() * 0.4, col }); } }
+  shake(a: number) { this.shakeAmp = Math.max(this.shakeAmp, a); }
+  crowdPulse(v = 1) { this.pulse = Math.max(this.pulse, v); }
   private crowd: { x: number; y: number; c: string; r: number }[] = [];
   constructor(private ctx: CanvasRenderingContext2D) { this.genCrowd(); }
 
@@ -55,8 +61,11 @@ export class CourtRenderer {
     const vis = this.W / this.ppm;
     const target = Math.max(vis / 2 - 1.2, Math.min(COURT_L - vis / 2 + 1.2, fx));
     this.camX += (target - this.camX) * 0.1;
+    const dtf = Math.min(0.05, Math.max(0, o.time - this.lastT)); this.lastT = o.time;
+    this.shakeAmp *= Math.pow(0.02, dtf); this.pulse *= Math.pow(0.15, dtf);
     c.save();
     c.clearRect(0, 0, this.W, this.H);
+    if (this.shakeAmp > 0.3) c.translate((Math.random() - 0.5) * this.shakeAmp * this.ppm * 0.08, (Math.random() - 0.5) * this.shakeAmp * this.ppm * 0.08);
     this.drawArena(g, o);
     this.drawFloor(g, o);
     this.drawHoop(HOOP_X_LEFT, 0, o.netAnim[0]);
@@ -73,6 +82,7 @@ export class CourtRenderer {
     this.drawBallShadow(g);
     for (const e of ents) e.fn();
     this.drawNets(g, o);
+    this.drawParts(dtf);
     this.drawPopups(o);
     if (o.showHud) this.drawHud(g, o);
     c.restore();
@@ -89,7 +99,7 @@ export class CourtRenderer {
       const x = ((d.x * W * 1.6 - this.camX * 6) % (W * 1.6) + W * 1.6) % (W * 1.6) - W * 0.3;
       const y = 6 + d.y * ph * 0.92;
       const sway = Math.sin(o.time * 2 + d.x * 40) * 0.6;
-      c.fillStyle = d.c; c.globalAlpha = 0.5 + 0.35 * d.y; c.beginPath(); c.arc(x, y + sway, 3.2 * d.r * (this.W / 900), 0, 6.283); c.fill();
+      c.fillStyle = d.c; c.globalAlpha = Math.min(1, 0.5 + 0.35 * d.y + this.pulse * 0.4); c.beginPath(); c.arc(x, y + sway, 3.2 * d.r * (this.W / 900), 0, 6.283); c.fill();
     }
     c.globalAlpha = 1;
     // 灯带
@@ -226,79 +236,120 @@ export class CourtRenderer {
     const c = this.ctx;
     const side = g.sides[p.side]; const [c1, c2] = side.team.colors;
     const [sx, sy0, u] = this.proj(p.x, p.y, 0);
-    const lift = this.lift(p, g); const sy = sy0 - lift * u;
+    const lift = this.lift(p, g);
+    const hs = hash(p.id);
+    const build = 0.92 + ((hs >>> 3) % 9) * 0.02 + (p.pos === 'C' ? 0.1 : p.pos === 'PF' ? 0.05 : p.pos === 'PG' ? -0.03 : 0);
     const H = (p.h / 100) * u * 0.98;
-    const skin = SKINS[hash(p.id) % SKINS.length];
+    const skin = SKINS[hs % SKINS.length];
+    const hair = (hs >>> 5) % 5;            // 0 短发 1 爆炸头 2 光头 3 发带 4 长发扎起
+    const lefty = (hs >>> 9) % 7 === 0 ? -1 : 1;
+    const shoe = ['#f2f2f2', '#14161c', '#ff5a3c', '#3cc4ff', '#ffd23c'][(hs >>> 12) % 5];
+    const strideAmp = 0.85 + ((hs >>> 15) % 5) * 0.08;
     const face = Math.cos(p.face) >= 0 ? 1 : -1;
     const sp = Math.hypot(p.vx, p.vy);
-    const ph = p.stride * 3.2;
-    const hip = sy - H * 0.5; const sh = sy - H * 0.82; const headY = sy - H * 0.92;
-    const jersey = p.side === 0 ? c1 : c1; const shorts = c2;
+    const A = Math.min(1, sp / 6.2) * strideAmp;
+    const ph = p.stride * 3.4;
+    const holder = g.ball.holder === p;
+    const defending = g.off !== p.side;
+    const stanceLow = defending && sp < 4.2 && p.act === 'none' && p.jumpT <= 0;
+    // 姿态参数
+    let crouch = 0.0; // 髋部下沉（占身高比例）
+    if (stanceLow) crouch = 0.1; else if (holder && p.act === 'none') crouch = 0.05 + 0.03 * Math.sin(ph * 2) * A;
+    if (p.act === 'shoot') crouch = 0.11 * Math.min(1, p.meter / 0.8);
+    if (p.act === 'finish') { const k = Math.min(1, p.actT / Math.max(0.1, p.actDur)); crouch = k < 0.3 ? 0.12 * (k / 0.3) : 0; }
+    if (p.anim.land > 0) crouch = Math.max(crouch, 0.09 * (p.anim.land / 0.25));
+    const sy = sy0 - lift * u;
+    const lean = Math.min(0.2, A * 0.16) + (stanceLow ? 0.05 : 0) + (p.act === 'finish' ? 0.15 : 0);
+    const legLen = H * 0.46;
+    const hipY = sy - legLen * (1 - crouch * 1.6);
+    const torsoLen = H * 0.3;
+    const shX = Math.sin(lean) * torsoLen; const shY = hipY - Math.cos(lean) * torsoLen;
+    const headY = shY - H * 0.1; const headX = shX + Math.sin(lean) * H * 0.05;
+    const jer = c1;
     const ctl = o.ctlIds.has(p.id);
-    if (ctl) {
-      c.strokeStyle = 'rgba(255,224,102,0.95)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(sx, sy0, u * 0.55, u * 0.19, 0, 0, 6.283); c.stroke();
-    }
+    if (ctl) { c.strokeStyle = 'rgba(255,224,102,0.95)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(sx, sy0, u * 0.55, u * 0.19, 0, 0, 6.283); c.stroke(); }
     if (o.passHint === p.id) { c.strokeStyle = 'rgba(120,255,170,0.95)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(sx, sy0, u * 0.5, u * 0.17, 0, 0, 6.283); c.stroke(); }
     c.save(); c.translate(sx, 0); c.scale(face, 1);
-    const lw = Math.max(2.2, H * 0.075);
-    // 腿
-    const swing = Math.min(1, sp / 6) * 0.55;
-    c.lineCap = 'round';
-    const leg = (a: number, col: string) => {
-      const fx = Math.sin(a) * H * 0.2; const kneeY = hip + H * 0.24; const footY = p.act === 'none' || lift < 0.05 ? sy : sy + H * 0.04;
-      c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(0, hip); c.lineTo(fx * 0.6, kneeY); c.lineTo(fx, footY); c.stroke();
-      c.strokeStyle = '#f2f2f2'; c.lineWidth = lw * 1.25; c.beginPath(); c.moveTo(fx - 0.4, footY - 1); c.lineTo(fx + H * 0.06, footY - 1); c.stroke();
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    const seg = (pts: [number, number][], w: number, col: string) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => { if (i === 0) c.moveTo(x, y); else c.lineTo(x, y); }); c.stroke(); };
+    const thick = Math.max(2.6, H * 0.062 * build);
+    const dark = shade(skin, -26);
+    // ---- 腿 ----
+    const legs: { back: boolean; ang: number }[] = [{ back: true, ang: Math.sin(ph) }, { back: false, ang: -Math.sin(ph) }];
+    for (const L of legs) {
+      let fx: number, fy = sy, kx: number, ky: number;
+      if (stanceLow) { fx = (L.back ? -1 : 1) * H * 0.17 + Math.sin(ph) * (L.back ? 1 : -1) * Math.min(0.06, sp * 0.02) * H; kx = fx * 0.55 + H * 0.07; ky = hipY + legLen * 0.52; }
+      else if (p.act === 'finish' || p.jumpT > 0 || (p.act === 'shoot' && p.meter > 0.8)) { const tuck = p.act === 'finish' ? 0.22 : 0.05; fx = (L.back ? -1 : 1) * H * 0.05 + (L.back ? -tuck : tuck) * H * 0.4; fy = sy - H * 0.04 - (L.back ? H * tuck * 0.9 : 0); kx = fx + H * 0.1; ky = (hipY + fy) / 2 - H * 0.03; }
+      else { fx = L.ang * H * 0.24 * A; fy = sy - Math.max(0, -L.ang) * H * 0.1 * A; kx = fx * 0.5 + H * (0.05 + 0.08 * Math.max(0, L.ang) * A); ky = hipY + (fy - hipY) * 0.52; }
+      seg([[0, hipY], [kx, ky], [fx, fy]], thick * 1.15, L.back ? dark : skin);
+      seg([[fx - H * 0.02, fy - 1], [fx + H * 0.075, fy - 1]], thick * 1.5, L.back ? shade(shoe, -30) : shoe);
+    }
+    // ---- 短裤、躯干 ----
+    const wBody = H * 0.115 * build;
+    c.fillStyle = c2; c.beginPath(); c.moveTo(-wBody * 0.9, hipY - H * 0.04); c.lineTo(wBody * 0.9, hipY - H * 0.04); c.lineTo(wBody * 1.05, hipY + H * 0.12); c.lineTo(-wBody * 1.05, hipY + H * 0.12); c.closePath(); c.fill();
+    c.fillStyle = jer; c.beginPath(); c.moveTo(-wBody * 0.85, hipY); c.lineTo(wBody * 0.85, hipY); c.lineTo(shX + wBody * 1.25, shY); c.lineTo(shX - wBody * 1.25, shY); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(Math.min(-wBody, shX - wBody * 1.2), shY, Math.abs(shX + wBody * 1.2 - (shX - wBody * 1.2)), H * 0.02);
+    c.fillStyle = c2; c.save(); c.translate((shX) * 0.5, (shY + hipY) / 2); c.scale(face, 1); c.font = `bold ${Math.max(7, H * 0.1)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(p.num), 0, 0); c.restore();
+    // ---- 手臂 ----
+    const sh1 = { x: shX + wBody * 0.7 * lefty, y: shY + H * 0.02 };           // 近端肩（持球手侧）
+    const sh2 = { x: shX - wBody * 0.7 * lefty, y: shY + H * 0.02 };
+    const arm = (s: { x: number; y: number }, hand: [number, number], bend: number, col: string) => {
+      const mx = (s.x + hand[0]) / 2, my = (s.y + hand[1]) / 2; const dx = hand[0] - s.x, dy = hand[1] - s.y; const l = Math.hypot(dx, dy) || 1;
+      const ex = mx + (-dy / l) * bend * H, ey = my + (dx / l) * bend * H;
+      seg([[s.x, s.y], [ex, ey], hand], thick * 0.9, col);
+      c.fillStyle = col; c.beginPath(); c.arc(hand[0], hand[1], thick * 0.6, 0, 6.283); c.fill();
     };
-    const sk2 = shadeColor(skin, -18);
-    leg(Math.sin(ph) * swing + (p.act === 'shoot' ? 0.1 : 0), sk2); leg(-Math.sin(ph) * swing - (p.act === 'shoot' ? 0.1 : 0), skin);
-    // 短裤
-    c.fillStyle = shorts; roundRect(c, -H * 0.1, hip - H * 0.06, H * 0.2, H * 0.17, H * 0.03); c.fill();
-    // 躯干
-    c.fillStyle = jersey; roundRect(c, -H * 0.115, sh, H * 0.23, hip - sh + H * 0.02, H * 0.05); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(-H * 0.115, sh + H * 0.02, H * 0.23, H * 0.018);
-    // 号码
-    c.fillStyle = c2; c.font = `bold ${Math.max(7, H * 0.1)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.save(); c.scale(face, 1); c.fillText(String(p.num), 0, sh + (hip - sh) * 0.45); c.restore();
-    // 手臂
-    const holder = g.ball.holder === p;
-    c.strokeStyle = skin; c.lineWidth = lw * 0.85;
-    const armUp = p.act === 'shoot' || p.act === 'finish' || (p.act === 'ft');
-    const shX = H * 0.1;
-    if (armUp) {
-      const k = p.act === 'shoot' ? Math.min(1, p.meter * 1.4) : Math.min(1, p.actT / Math.max(0.1, p.actDur) * 1.6);
-      for (const sgn of [-1, 1]) { c.beginPath(); c.moveTo(sgn * shX * 0.9, sh + H * 0.02); c.lineTo(sgn * H * 0.1 + H * 0.08, sh - H * 0.1 * k - H * 0.02); c.lineTo(H * 0.1 + sgn * H * 0.04, headY - H * (0.12 + 0.12 * k)); c.stroke(); }
+    const bp = this.proj(g.ball.x, g.ball.y, g.ball.z);
+    if (p.act === 'shoot' || p.act === 'ft') {
+      const m = p.act === 'ft' && g.ft ? g.ft.meter : p.meter; const k = Math.min(1, m);
+      const rel = k > 0.78 ? (k - 0.78) / 0.22 : 0;
+      const up = H * (0.02 + 0.34 * rel);
+      arm(sh1, [shX + H * (0.11 + 0.06 * rel), shY - up - H * 0.02 * (1 - rel)], -0.07, skin);
+      arm(sh2, [shX + H * 0.06 + H * 0.05 * rel, shY - up * 0.7 + H * 0.04], -0.06, dark);
+    } else if (p.anim.follow > 0) {
+      const f = p.anim.follow / 0.5; // 1→0
+      arm(sh1, [shX + H * 0.14, shY - H * (0.3 - 0.1 * (1 - f)) + H * 0.12 * (1 - f)], -0.04, skin);
+      arm(sh2, [shX + H * 0.05, shY - H * 0.12], -0.05, dark);
+    } else if (p.act === 'finish') {
+      const k = Math.min(1, p.actT / Math.max(0.1, p.actDur));
+      if (p.shotKind === 'dunk') { arm(sh1, [shX + H * 0.17, shY - H * (0.24 + 0.12 * k)], -0.04, skin); arm(sh2, [shX + H * 0.09 - H * 0.1 * k, shY - H * (0.28 - 0.2 * Math.max(0, k - 0.7) * 3)], -0.05, dark); }
+      else { arm(sh1, [shX + H * 0.2, shY - H * (0.12 + 0.2 * k)], -0.03, skin); arm(sh2, [shX + H * 0.05, shY + H * 0.1 - H * 0.05 * k], -0.07, dark); }
     } else if (p.jumpT > 0) {
-      for (const sgn of [-1, 1]) { c.beginPath(); c.moveTo(sgn * shX, sh + H * 0.02); c.lineTo(sgn * H * 0.16, sh - H * 0.12); c.lineTo(sgn * H * 0.14, headY - H * 0.2); c.stroke(); }
+      arm(sh1, [shX + H * 0.1, shY - H * 0.4], -0.02, skin); arm(sh2, [shX + H * 0.02, shY - H * 0.36], -0.03, dark);
+    } else if (p.anim.pass > 0) {
+      const k = Math.sin((1 - p.anim.pass / 0.3) * Math.PI);
+      arm(sh1, [shX + H * (0.1 + 0.22 * k), shY + H * 0.08], 0.05, skin); arm(sh2, [shX + H * (0.08 + 0.2 * k), shY + H * 0.1], 0.05, dark);
+    } else if (p.anim.swipe > 0) {
+      const k = Math.sin((1 - p.anim.swipe / 0.3) * Math.PI);
+      arm(sh1, [shX + H * (0.12 + 0.3 * k), shY + H * 0.14], 0.03, skin); arm(sh2, [shX - H * 0.2, shY + H * 0.12], 0.06, dark);
     } else if (holder) {
-      // 运球手
-      const bp = this.proj(g.ball.x, g.ball.y, g.ball.z);
+      // 运球：近手随球上下，另一手护球
       const bxl = (bp[0] - sx) * face; const byl = bp[1];
-      c.beginPath(); c.moveTo(H * 0.1, sh + H * 0.04); c.lineTo(Math.max(H * 0.14, Math.min(H * 0.5, bxl)) * 0.7, (sh + byl) / 2); c.lineTo(Math.max(H * 0.18, Math.min(H * 0.55, bxl)), Math.min(hip, byl - 4)); c.stroke();
-      c.beginPath(); c.moveTo(-H * 0.1, sh + H * 0.04); c.lineTo(-H * 0.16, sh + H * 0.2 + Math.sin(ph) * 3); c.stroke();
+      const hx2 = Math.max(H * 0.1, Math.min(H * 0.5, bxl)); const hy2 = Math.min(hipY + H * 0.02, Math.max(shY + H * 0.1, byl - 3));
+      arm(sh1, [hx2, hy2], 0.05, skin); arm(sh2, [shX + H * 0.22, shY + H * 0.1 + 0.02 * H * Math.sin(ph)], -0.05, dark);
+    } else if (stanceLow) {
+      const sway = Math.sin(g.time * 7 + hs) * H * 0.015;
+      arm(sh1, [shX + H * 0.12 + H * 0.2, shY + H * 0.05 + sway], -0.06, skin); arm(sh2, [shX + H * 0.02 - H * 0.2, shY + H * 0.1 - sway], 0.06, dark);
     } else {
-      const defending = g.off !== p.side;
-      for (const sgn of [-1, 1]) {
-        c.beginPath(); c.moveTo(sgn * shX, sh + H * 0.03);
-        if (defending && sp < 4) { c.lineTo(sgn * H * 0.24, sh + H * 0.1); c.lineTo(sgn * H * 0.3, sh - H * 0.02); }
-        else { const sw = Math.sin(ph + (sgn > 0 ? Math.PI : 0)) * swing * 0.9; c.lineTo(sgn * H * 0.14 + sw * H * 0.12, sh + H * 0.12); c.lineTo(sgn * H * 0.13 + sw * H * 0.2, sh + H * 0.24); }
-        c.stroke();
-      }
+      const sw = Math.sin(ph) * A;
+      arm(sh1, [shX + (-sw) * H * 0.2 + H * 0.02, shY + H * (0.22 - 0.02 * Math.abs(sw))], 0.07 + 0.05 * (1 - A), skin); arm(sh2, [shX + sw * H * 0.2 + H * 0.02, shY + H * (0.22 - 0.02 * Math.abs(sw))], 0.07 + 0.05 * (1 - A), dark);
     }
-    // 头
-    c.fillStyle = skin; c.beginPath(); c.arc(H * 0.02, headY, H * 0.062, 0, 6.283); c.fill();
-    c.fillStyle = '#1b1b22'; c.beginPath(); c.arc(H * 0.0, headY - H * 0.015, H * 0.064, Math.PI, 0); c.fill();
+    // ---- 头 ----
+    const hr = H * 0.064;
+    c.fillStyle = skin; c.beginPath(); c.arc(headX + H * 0.015, headY, hr, 0, 6.283); c.fill();
+    c.fillStyle = '#1b1b22';
+    if (hair === 1) { c.beginPath(); c.arc(headX, headY - hr * 0.15, hr * 1.28, 0, 6.283); c.fill(); c.fillStyle = skin; c.beginPath(); c.arc(headX + hr * 0.5, headY + hr * 0.1, hr * 0.85, 0, 6.283); c.fill(); }
+    else if (hair === 2) { /* 光头 */ }
+    else { c.beginPath(); c.arc(headX - hr * 0.05, headY - hr * 0.1, hr * 1.04, Math.PI * 0.95, Math.PI * 2.05); c.fill(); }
+    if (hair === 3) { c.fillStyle = c2; c.fillRect(headX - hr * 1.0, headY - hr * 0.35, hr * 2.1, hr * 0.38); }
+    if (hair === 4) { c.fillStyle = '#1b1b22'; c.beginPath(); c.arc(headX - hr * 1.0, headY - hr * 0.2, hr * 0.5, 0, 6.283); c.fill(); }
     c.restore();
-    // 蓄力条
-    if (ctl && (p.act === 'shoot' || (g.ft && g.ft.shooter === p && g.ft.shooting))) this.drawMeter(g, p, sx, headY - H * 0.28);
-    if (ctl) {
-      c.fillStyle = '#ffe066'; c.beginPath(); c.moveTo(sx, headY - H * 0.14); c.lineTo(sx - 6, headY - H * 0.14 - 10); c.lineTo(sx + 6, headY - H * 0.14 - 10); c.closePath(); c.fill();
-    }
-    // 名牌（球场上的持球人 / 控制者）
+    if (ctl && (p.act === 'shoot' || (g.ft && g.ft.shooter === p && g.ft.shooting))) this.drawMeter(g, p, sx, headY - H * 0.25);
+    if (ctl) { c.fillStyle = '#ffe066'; c.beginPath(); c.moveTo(sx, headY - H * 0.14); c.lineTo(sx - 6, headY - H * 0.14 - 10); c.lineTo(sx + 6, headY - H * 0.14 - 10); c.closePath(); c.fill(); }
     if (ctl || holder) {
       c.font = `600 ${Math.max(10, u * 0.2)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       c.fillStyle = 'rgba(8,10,18,0.7)'; const nm = `${p.num} ${p.name.split(' ')[1] ?? p.name}`; const tw = c.measureText(nm).width + 10;
-      c.fillRect(sx - tw / 2, sy0 + u * 0.28, tw, u * 0.26);
-      c.fillStyle = '#f3f6ff'; c.fillText(nm, sx, sy0 + u * 0.48);
+      c.fillRect(sx - tw / 2, sy0 + u * 0.28, tw, u * 0.26); c.fillStyle = '#f3f6ff'; c.fillText(nm, sx, sy0 + u * 0.48);
     }
   }
 
@@ -329,6 +380,16 @@ export class CourtRenderer {
     c.strokeStyle = '#3a1a0c'; c.lineWidth = Math.max(1, r * 0.12);
     c.beginPath(); c.arc(sx, sy, r, 0, 6.283); c.stroke();
     c.beginPath(); c.moveTo(sx - r, sy); c.lineTo(sx + r, sy); c.moveTo(sx, sy - r); c.lineTo(sx, sy + r); c.stroke();
+  }
+
+  private drawParts(dt: number) {
+    const c = this.ctx;
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const p = this.parts[i]; p.t += dt; if (p.t > p.life) { this.parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 9 * dt;
+      const [sx, sy, u] = this.proj(p.x, p.y, p.z); c.globalAlpha = 1 - p.t / p.life; c.fillStyle = p.col; c.beginPath(); c.arc(sx, sy, Math.max(1.5, u * 0.045), 0, 6.283); c.fill();
+    }
+    c.globalAlpha = 1;
   }
 
   private drawPopups(o: DrawOpts) {
@@ -381,6 +442,7 @@ function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number,
   c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
   c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
 }
+function shade(hex: string, amt: number): string { return shadeColor(hex, amt); }
 function shadeColor(hex: string, amt: number): string {
   const n = parseInt(hex.slice(1), 16); const r = Math.max(0, Math.min(255, (n >> 16) + amt)), g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt)), b = Math.max(0, Math.min(255, (n & 255) + amt));
   return `rgb(${r},${g},${b})`;

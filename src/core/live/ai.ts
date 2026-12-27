@@ -438,7 +438,7 @@ function defend(g: LG, p: LP, it: Intent, dt: number) {
   // 抢断尝试
   if (isOnBall && holder && dist(p, holder) < 1.35 && p.ai.stealT <= 0 && holder.act === 'none') {
     p.ai.stealT = g.rng.float(2.4, 4.8) * (g.rules.difficulty === 'hard' ? 0.7 : g.rules.difficulty === 'easy' ? 1.6 : 1);
-    if (g.rng.chance(0.12 + p.r.stl / 400)) it.steal = true;
+    if (g.rng.chance(0.09 + p.r.stl / 500)) it.steal = true;
   }
   void dt;
 }
