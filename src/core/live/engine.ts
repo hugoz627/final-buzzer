@@ -39,7 +39,7 @@ export function createLive(o: LiveOpts): LiveGame {
   const rules = { ...defaultRules(), ...(o.rules ?? {}) };
   const rng = new Rng(o.seed);
   const mkSide = (t: LiveTeamIn, si: 0 | 1): Side => {
-    const team: SideTeam = { id: t.id, name: t.name, abbr: t.abbr, colors: t.colors, tactics: t.tactics, user: !!t.user };
+    const team: SideTeam = { id: t.id, name: t.name, abbr: t.abbr, colors: t.colors, tactics: { ...t.tactics }, user: !!t.user };
     const all = t.players.filter((p) => !p.inj || p.inj.games <= 0).map((p, i) => mkLP(p, si, i));
     const starters = t.lineup.map((id) => all.find((l) => l.id === id)).filter(Boolean) as LP[];
     for (const l of all) if (starters.length < 5 && !starters.includes(l)) starters.push(l);
@@ -60,7 +60,7 @@ export function createLive(o: LiveOpts): LiveGame {
   };
   if (o.control) {
     const sd = sides[o.control.side];
-    sd.ctlMode = o.control.mode; sd.autoSubs = false;
+    sd.ctlMode = o.control.mode;
     sd.ctl = o.control.pid && sd.court.find((l) => l.id === o.control!.pid) ? o.control.pid : sd.court[0].id;
   }
   g.tipSide = rng.chance(0.5) ? 0 : 1;
@@ -226,7 +226,7 @@ function swap(g: LiveGame, s: Side, out: LP, inn: LP) {
   s.court[k] = inn; out.onCourt = false; inn.onCourt = true;
   inn.x = out.x; inn.y = out.y; inn.vx = out.vx; inn.vy = out.vy; inn.act = 'none'; inn.actT = 0; inn.stun = 0; inn.hist = [];
   if (g.ball.holder === out) g.ball.holder = inn;
-  if (s.ctl === out.id) s.ctl = inn.id;
+  if (s.ctl === out.id && s.ctlMode === 'team') s.ctl = inn.id;
   if (g.inbound?.who === out) g.inbound.who = inn;
   out.act = 'none';
   emit(g, { k: 'sub', side: s.team.id === g.sides[0].team.id ? 0 : 1, inP: inn, outP: out });
@@ -236,6 +236,7 @@ function playScore(p: LP, g: LiveGame, s: Side): number {
   const target = mins[p.id] ?? -1;
   const played = p.st.min;
   let sc = ovrLP(p) * (0.55 + 0.45 * fatigueMult(p.energy) * 1.0 + 0) + (p.energy - 60) * 0.12;
+  if (s.ctlMode === 'single' && s.ctl === p.id) sc += 14;
   if (p.fouls >= 5) sc -= 18; else if (p.fouls === 4 && g.q < 4) sc -= 6;
   if (target >= 0) sc += (target * (g.q - 1 + (1 - g.t / GAME_QSEC)) / 4 - played) * 0.5; // 按目标分钟偏向
   return sc;
@@ -428,6 +429,7 @@ function updateControl(g: LiveGame, dt: number) {
 // =============== 移动 ===============
 function move(g: LiveGame, p: LP, dt: number, gdt: number, running: boolean) {
   const it = p.intent;
+  p.ai.wantT = Math.max(0, p.ai.wantT - dt);
   p.stun = Math.max(0, p.stun - dt); p.slow = Math.max(0, p.slow - dt); p.burst = Math.max(0, p.burst - dt);
   p.jumpT = Math.max(0, p.jumpT - dt); p.jumpCd = Math.max(0, p.jumpCd - dt); p.stealCd = Math.max(0, p.stealCd - dt); p.moveCd = Math.max(0, p.moveCd - dt);
   let mx = it.mx, my = it.my;
@@ -507,6 +509,7 @@ function actions(g: LiveGame, p: LP, dt: number) {
   const it = p.intent; const b = g.ball;
   const live = g.phase === 'live';
   const holder = b.holder === p;
+  if (it.callPass && g.ball.holder !== p) p.ai.wantT = 1.2;
   // 起跳
   if (it.jump && p.jumpCd <= 0 && p.jumpT <= 0 && p.act === 'none' && (live || g.phase === 'ft')) { p.jumpT = 0.52; p.jumpCd = 0.95; p.energy = Math.max(0, p.energy - 0.8); }
   // 变向

@@ -39,9 +39,9 @@ export const SEASON_LENGTHS = { short: 22, standard: 58, full: 82 } as const;
 export type SeasonLength = keyof typeof SEASON_LENGTHS;
 export const SEASON_LENGTH_LABEL: Record<SeasonLength, string> = { short: '短赛季 22 场', standard: '标准 58 场', full: '完整 82 场' };
 
-export const SALARY_CAP = 140_000; // 单位：千美元式虚构货币“币”，k
-export const TAX_LINE = 170_000;
+export const SALARY_CAP = 90_000; // 单位：千美元式虚构货币“币”，k
+export const TAX_LINE = 112_000;
 export const MIN_SALARY = 1_500;
-export const MAX_SALARY = 48_000;
+export const MAX_SALARY = 40_000;
 export const ROSTER_MIN = 13;
 export const ROSTER_MAX = 15;

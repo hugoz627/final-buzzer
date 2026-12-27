@@ -25,7 +25,7 @@ export function createLeague(o: NewGameOpts): GameSave {
   const teams: Team[] = TEAM_DEFS.map((d, i) => ({
     id: i, city: d.city, nick: d.nick, abbr: d.abbr, colors: teamColors(i), conf: d.conf, div: d.div,
     roster: [], lineup: [], minutes: {}, tactics: defaultTactics(),
-    fin: { cash: 20_000, ticket: 50, arena: 1, coach: 1, scout: 1, fans: 50, lastRev: 0, lastExp: 0, lastProfit: 0 },
+    fin: { cash: 20_000, ticket: 50, arena: 1, coach: 1, scout: 1, fans: 50, lastRev: 0, lastExp: 0, lastProfit: 0, rev: 0, exp: 0 },
     owner: { goal: 'playoffs', trust: 60 }, rec: emptyRec(), strategy: 'middle', coachRating: Math.round(rng.normal(55, 8)), logo: i % 6,
   }));
   for (const t of teams) {

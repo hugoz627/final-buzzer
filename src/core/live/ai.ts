@@ -143,7 +143,7 @@ export function aiIntent(g: LG, p: LP, dt: number): Intent {
   const it = noIntent();
   const s = g.sides[p.side];
   s.plan.t += dt / Math.max(1, s.court.length) * 0; // 每队每帧更新一次见下
-  p.ai.dec -= dt; p.ai.stealT -= dt; p.ai.cutT -= dt; p.ai.wantT -= dt;
+  p.ai.dec -= dt; p.ai.stealT -= dt; p.ai.cutT -= dt;
   const first = s.court[0] === p;
   if (first) {
     s.plan.t += dt; s.shuffleT += dt;
@@ -262,15 +262,15 @@ function handler(g: LG, p: LP, it: Intent, dt: number) {
   // 决策
   if (p.ai.dec <= 0) {
     p.ai.dec = (g.rules.difficulty === 'hard' ? 0.22 : 0.3) + g.rng.float(0, 0.14);
-    const thr0 = 1.22 - 0.6 * Math.pow(clamp(elapsed / (g.rules.shotClock - 2), 0, 1), 1.8);
+    const thr0 = 1.13 - 0.55 * Math.pow(clamp(elapsed / (g.rules.shotClock - 3), 0, 1), 1.35);
     const appetite = (p.p.tend.shoot - 0.5) * 0.3 + (isStar(side, p) ? 0.06 + (side.team.tactics.usageBias - 0.5) * 0.25 : -(side.team.tactics.usageBias - 0.5) * 0.12);
-    const must = g.sc < 2.2 && g.scOn;
+    const must = g.sc < 3.2 && g.scOn;
     const sv = shotValue(g, p, p.x, p.y, Math.hypot(p.vx, p.vy) > 2.5) + g.rng.normal(0, noise);
     // 传球候选
     let bestPass = -1, bpv = -9;
     side.court.forEach((t, i) => {
       if (t === p) return;
-      const v = shotValue(g, t, t.x, t.y) * (1 - passLaneRisk(g, p, t)) + 0.03 + g.rng.normal(0, noise) + (t.ai.cutT > 0 ? 0.05 : 0);
+      const v = shotValue(g, t, t.x, t.y) * (1 - passLaneRisk(g, p, t)) + 0.03 + g.rng.normal(0, noise) + (t.ai.cutT > 0 ? 0.05 : 0) + (t.ai.wantT > 0 ? 0.22 : 0);
       if (v > bpv) { bpv = v; bestPass = i; }
     });
     // 突破路线

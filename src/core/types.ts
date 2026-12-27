@@ -37,6 +37,7 @@ export interface Player {
   prospect?: Prospect;
   careerOf?: boolean;
   ask?: number;
+  tradeReq?: boolean;
 }
 export interface Prospect { combine: { reach: number; vert: number; sprint: number }; scoutPts: number; trial?: boolean; country?: string; rank?: number }
 
@@ -51,7 +52,7 @@ export const defaultTactics = (): Tactics => ({ pace: 0.5, threeRate: 0.5, offen
 
 export interface Finance {
   cash: number; ticket: number; arena: number; coach: number; scout: number; fans: number;
-  lastRev: number; lastExp: number; lastProfit: number;
+  lastRev: number; lastExp: number; lastProfit: number; rev: number; exp: number;
 }
 export interface OwnerState { goal: 'playoffs' | 'title' | 'profit' | 'develop'; trust: number }
 
@@ -135,6 +136,6 @@ export interface GameSave {
   career?: CareerState;
   nextId: number;
   custom?: { name: string };
-  flags: { godFinance?: boolean; noInjury?: boolean; noFatigue?: boolean; scoutAll?: boolean };
+  flags: { godFinance?: boolean; noInjury?: boolean; noFatigue?: boolean; scoutAll?: boolean; fired?: boolean; capFree?: boolean };
   played: number;
 }

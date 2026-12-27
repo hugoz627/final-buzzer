@@ -36,7 +36,7 @@ export interface ShotCtx {
 
 export function shotBase(kind: ShotKind, r: Ratings): number {
   switch (kind) {
-    case 'three': return 0.215 + 0.0031 * r.thr;
+    case 'three': return 0.232 + 0.0031 * r.thr;
     case 'mid': return 0.325 + 0.0031 * r.mid;
     case 'close': return 0.455 + 0.0036 * r.fin;
     case 'dunk': return 0.68 + 0.0030 * r.fin;
@@ -86,7 +86,7 @@ export function stealProb(stlR: number, iqR: number, handlerHnd: number, handler
 export function interceptProb(stlR: number, iqR: number, dist: number, passerPas: number, passerIq: number): number {
   if (dist > 1.5) return 0;
   const near = 1 - dist / 1.5;
-  return clamp((0.020 + 0.0016 * stlR + 0.0006 * iqR - 0.0010 * passerPas - 0.0005 * passerIq) * near * 0.5, 0, 0.3);
+  return clamp((0.020 + 0.0016 * stlR + 0.0006 * iqR - 0.0010 * passerPas - 0.0005 * passerIq) * near * 0.4, 0, 0.3);
 }
 /** 传球失误（无防守者介入时的手滑） */
 export function passErrorProb(pasR: number, iqR: number, dist: number, pressure: number): number {
@@ -106,7 +106,7 @@ export function shootingFoulProb(kind: ShotKind, open: number, shooterIq: number
 export function reboundWeight(reb: number, jmp: number, height: number, dist: number, str: number, isDef: boolean): number {
   const skill = 20 + reb * 0.9 + jmp * 0.25 + str * 0.15 + (height - 190) * 1.2;
   const pos = Math.exp(-dist / 1.6);
-  return Math.max(1, skill) * pos * (isDef ? 1.12 : 1);
+  return Math.max(1, skill) * pos * (isDef ? 1.3 : 1);
 }
 /** 每个身体能力对应的最高速度 m/s */
 export function sprintSpeed(spd: number): number { return 4.7 + 0.0335 * spd; }
