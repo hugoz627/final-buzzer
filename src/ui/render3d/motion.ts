@@ -286,7 +286,10 @@ export class Motion {
         break;
       }
     }
-    if (p.land > 0 && !legsIK) { /* 落地缓冲由跑动层处理 */ }
+    // 原地站着/运球/持球时，现成的站姿动作两脚分得太开：用 IK 把两脚收到与肩同宽，轻微屈膝
+    if (!legsIK && p.speed < 0.35 && (p.mode === 'idle' || p.mode === 'run' || p.mode === 'dribble' || p.mode === 'gather' || p.mode === 'pass')) {
+      legsIK = true; footRate = 12; crouch = 0.035 + (p.mode === 'dribble' ? 0.05 : 0); stance(0.035 * H, -0.03 * H, 0.012 * H);
+    }
 
     // ---- 腿：IK 权重平滑，目标从当前脚位置过渡 ----
     ps.ik = damp(ps.ik, legsIK ? 1 : 0, legsIK ? 16 : 10, dt);

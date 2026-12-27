@@ -11,7 +11,9 @@ import { modal, table, ovrBadge } from '../widgets';
 import { ovr } from '../../core/player';
 
 export function renderQuickGame(app: App) {
-  const s = createLeague({ seed: (Date.now() ^ 0xabcdef) >>> 0, userTeam: 0, mode: 'normal' });
+  // ?seed=123 可固定联盟与比赛种子（截图、复现问题用）
+  const qs = Number(new URLSearchParams(location.search).get('seed')); const fixed = Number.isFinite(qs) && qs > 0 ? qs >>> 0 : null;
+  const s = createLeague({ seed: fixed ?? ((Date.now() ^ 0xabcdef) >>> 0), userTeam: 0, mode: 'normal' });
   let a = 0, b = 15; let mode: 'play' | 'coach' | 'sim' = 'play'; let ctl: 'team' | 'single' = app.prefs.ctlMode; const prefs = app.prefs;
   const body = h('div');
   const draw = () => {
@@ -22,6 +24,7 @@ export function renderQuickGame(app: App) {
       mode === 'play' ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: `chip ${ctl === 'team' ? 'on' : ''}`, onclick: () => { ctl = 'team'; draw(); } }, '控制全队'), h('button', { class: `chip ${ctl === 'single' ? 'on' : ''}`, onclick: () => { ctl = 'single'; draw(); } }, '只控制一人（主队最强球员）')) : null,
       h('div', { class: 'row', style: { marginTop: '8px' } }, h('label', null, '每节 ', h('select', { onchange: (e: Event) => { prefs.quarterMin = Number((e.target as HTMLSelectElement).value); } }, ...[1, 2, 3, 5, 8, 12].map((m) => h('option', { value: m, ...(m === prefs.quarterMin ? { selected: true } : {}) }, `${m} 分钟`)))),
         h('label', null, '难度 ', h('select', { onchange: (e: Event) => { prefs.difficulty = (e.target as HTMLSelectElement).value as 'easy' | 'normal' | 'hard'; } }, ...([['easy', '轻松'], ['normal', '标准'], ['hard', '硬核']] as const).map(([k, t]) => h('option', { value: k, ...(k === prefs.difficulty ? { selected: true } : {}) }, t)))),
+        h('label', null, '画质 ', h('select', { onchange: (e: Event) => { prefs.quality = (e.target as HTMLSelectElement).value as 'high' | 'medium' | 'low'; app.savePrefs(); } }, ...([['high', '高'], ['medium', '中'], ['low', '低（省电）']] as const).map(([k, t]) => h('option', { value: k, ...(k === prefs.quality ? { selected: true } : {}) }, t)))),
         ...([['shotAssist', '时机辅助'], ['autoDefense', '自动防守'], ['slowdown', '降速']] as const).map(([k, t]) => h('label', { class: 'tgl' }, h('input', { type: 'checkbox', ...(prefs[k] ? { checked: true } : {}), onchange: (e: Event) => { prefs[k] = (e.target as HTMLInputElement).checked; } }), t))),
       h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary big', onclick: start }, '开赛'))),
       h('div', { class: 'card', style: { marginTop: '10px' } }, h('h4', null, '首发对比'), h('div', { class: 'row', style: { alignItems: 'flex-start' } },
@@ -38,7 +41,7 @@ export function renderQuickGame(app: App) {
       return;
     }
     const players = s.teams[a].roster.map((id) => s.players[id]).sort((x, y) => y.r.fin + y.r.thr + y.r.hnd - (x.r.fin + x.r.thr + x.r.hnd));
-    const g = createLive({ home: liveTeamIn(s, a, true), away: liveTeamIn(s, b), seed: Date.now() >>> 0, rules: { quarterSec: prefs.quarterMin * 60, difficulty: prefs.difficulty, shotAssist: prefs.shotAssist, autoDefense: prefs.autoDefense, slowdown: prefs.slowdown }, control: mode === 'play' ? { side: 0, mode: ctl, pid: players[0].id } : null });
+    const g = createLive({ home: liveTeamIn(s, a, true), away: liveTeamIn(s, b), seed: fixed ?? (Date.now() >>> 0), rules: { quarterSec: prefs.quarterMin * 60, difficulty: prefs.difficulty, shotAssist: prefs.shotAssist, autoDefense: prefs.autoDefense, slowdown: prefs.slowdown }, control: mode === 'play' ? { side: 0, mode: ctl, pid: players[0].id } : null });
     clear(app.root);
     const stop = mountPlay(app.root, { g, mode, ctlSide: mode === 'play' ? 0 : null, userSide: 0, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title: '快速比赛', onExit: () => { stop(); app.go('quick'); } });
   }

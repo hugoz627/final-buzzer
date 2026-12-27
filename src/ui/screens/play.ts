@@ -276,7 +276,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
   introView();
   raf = requestAnimationFrame(frame);
   // 自动化测试钩子
-  (window as unknown as { __fb?: unknown }).__fb = { frame: (dt: number) => { stepLive(g, dt); handleEvents(); for (const pp of popups) pp.t += dt; if (banner) banner.t += dt; netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt); rend.draw(g, { dt, time: g.time, ctlIds: ctlIds(), passHint, netAnim }); hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups }); }, g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt), court: rend };
+  (window as unknown as { __fb?: unknown }).__fb = { frame: (dt: number, render = true) => { stepLive(g, dt); handleEvents(); for (const pp of popups) pp.t += dt; if (banner) banner.t += dt; netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt); rend.draw(g, { dt, time: g.time, ctlIds: ctlIds(), passHint, netAnim }, render); if (render) hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups }); }, snap: (dt: number) => { (window as unknown as { __fb: { frame: (d: number, r?: boolean) => void } }).__fb.frame(dt, true); const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d')!; x.drawImage(canvas, 0, 0); x.drawImage(hudCv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9); }, g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt), court: rend };
 
   return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); input.dispose(); clear(root); delete (window as unknown as { __fb?: unknown }).__fb; };
 }

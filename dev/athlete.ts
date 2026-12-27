@@ -13,7 +13,7 @@ const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 6, 4)
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100); scene.add(cam);
 const asset = await loadAthleteAsset();
-const mk = (o: Partial<AthleteSpec>): AthleteSpec => ({ height: 1.98, build: 'wing', bulk: 0, skin: 4, jersey: 0xc8102e, shorts: 0xc8102e, trim: 0xffffff, shoe: 0xf2f2f2, sock: 0xffffff, hair: 1, hairColor: 0x1a1512, lefty: false, number: 23, ...o });
+const mk = (o: Partial<AthleteSpec>): AthleteSpec => ({ height: 1.98, build: 'wing', bulk: 0, skin: 5, face: { w: 1, h: 1, d: 1, brow: 0.6, browT: 0.5 }, jersey: 0xc8102e, shorts: 0xc8102e, trim: 0xffffff, shoe: 0xf2f2f2, sock: 0xffffff, hair: 1, hairColor: 0x1a1512, lefty: false, number: 23, ...o });
 let list: Athlete[] = [];
 const win = window as unknown as Record<string, unknown>;
 win.setup = (specs: Partial<AthleteSpec>[], spacing = 1.2) => {
@@ -59,3 +59,5 @@ const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 16), new THRE
 function a_ball() { const m = motions[0]; if (!m) return; if (m.ps.ballOn) { const w = list[0].root.localToWorld(m.ps.ball.clone()); ballMesh.position.copy(w); ballMesh.visible = true; } else ballMesh.visible = false; }
 win.follow = () => { const a = list[0]; win.view((a.root.position.x), 1.3, a.root.position.z + 4.6, 1.0, a.root.position.x, a.root.position.z); };
 win.M = () => motions;
+import { torsoTable } from '../src/ui/render3d/garments';
+win.tt = () => { const a = list[0]; const body = a.model.getObjectByName('SuperHero_Male') as THREE.SkinnedMesh; const t = torsoTable(body.geometry, a.skeleton.bones); const o: number[][] = []; for (let y = 0.9; y <= 1.6; y += 0.05) o.push([+y.toFixed(2), +t.w(y).toFixed(3), +t.zf(y).toFixed(3), +t.zb(y).toFixed(3)]); return JSON.stringify(o); };

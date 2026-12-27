@@ -11,8 +11,11 @@ export type Quality = 'high' | 'medium' | 'low';
 export interface Draw3D { dt: number; time: number; ctlIds: Set<string>; passHint: string | null; netAnim: [number, number]; replay?: null }
 
 const SKINS = [0xf1c6a0, 0xe0a97c, 0xc68b5b, 0xa46a3f, 0x7d4b2a, 0x5a3520];
-const HAIRS = [0x1a1512, 0x2a1d14, 0x0e0e12, 0x3a2a1a];
+const HAIRS = [0x15110f, 0x2a1d14, 0x0e0e12, 0x3a2a1a, 0x4a3320, 0x6b4a2b, 0x8a6a3a, 0x9a9a9a, 0x5a2a1a, 0x1c1c22];
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const hr = (h: number, k: number) => ((Math.imul(h ^ (h >>> 15), 2246822519 + k * 7919) >>> 0) % 1000) / 1000;   // 每个球员稳定的伪随机数
+const skinOf = (h: number) => Math.floor(hr(h, 1) * 8);
+const faceOf = (h: number) => ({ w: 0.92 + hr(h, 2) * 0.15, h: 0.95 + hr(h, 3) * 0.11, d: 0.95 + hr(h, 4) * 0.10, brow: 0.25 + hr(h, 5) * 0.75, browT: hr(h, 6) });
 const hexNum = (s: string) => parseInt(s.slice(1), 16);
 const lum = (n: number) => { const c = new THREE.Color(n); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
 function colorDist(a: number, b: number) { const x = new THREE.Color(a), y = new THREE.Color(b); return Math.hypot(x.r - y.r, x.g - y.g, x.b - y.b); }
@@ -20,6 +23,8 @@ function colorDist(a: number, b: number) { const x = new THREE.Color(a), y = new
 interface PlayerView { rig: Athlete; mo: Motion; ps: PoseState; yaw: number; lastX: number; lastZ: number; ring: THREE.Mesh | null; init: boolean; vx: number; vz: number }
 
 export class Court3D {
+  /** 调试用：?px=0.5 把渲染分辨率减半 */
+  static pxScale = (() => { try { const v = Number(new URLSearchParams(location.search).get('px')); return v > 0.1 && v <= 1 ? v : 1; } catch { return 1; } })();
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 200);
@@ -81,8 +86,8 @@ export class Court3D {
     // 场馆地面延伸（深色）
     const ext = new THREE.Mesh(new THREE.PlaneGeometry(220, 160), new THREE.MeshStandardMaterial({ color: 0x0d1018, roughness: 0.9 })); ext.rotation.x = -Math.PI / 2; ext.position.set(14, -0.02, 7.5); this.scene.add(ext);
     // LED 广告牌
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64; this.ledCv = cv; this.ledTex = new THREE.CanvasTexture(cv); this.ledTex.wrapS = THREE.RepeatWrapping; this.ledTex.colorSpace = THREE.SRGBColorSpace; this.drawLed('终场哨响', '领航员');
-    const led = new THREE.MeshBasicMaterial({ map: this.ledTex }); this.ledTex.repeat.set(6, 1);
+    const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 90; this.ledCv = cv; this.ledTex = new THREE.CanvasTexture(cv); this.ledTex.wrapS = THREE.RepeatWrapping; this.ledTex.colorSpace = THREE.SRGBColorSpace; this.drawLed('终场哨响', '领航员');
+    const led = new THREE.MeshBasicMaterial({ map: this.ledTex }); this.ledTex.repeat.set(3, 1);    // 36 米长 × 0.9 米高的屏：每段 12×0.9，与 1200×90 贴图同比例，文字不变形
     const mkLed = (w: number, x: number, z: number, ry: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.12), [new THREE.MeshStandardMaterial({ color: 0x10131c }), new THREE.MeshStandardMaterial({ color: 0x10131c }), new THREE.MeshStandardMaterial({ color: 0x10131c }), new THREE.MeshStandardMaterial({ color: 0x10131c }), led, new THREE.MeshStandardMaterial({ color: 0x10131c })]); m.position.set(x, 0.45, z); m.rotation.y = ry; this.scene.add(m); };
     mkLed(COURT_L + 8, 14, FLOOR.z0 + 0.1, 0); mkLed(COURT_L + 8, 14, FLOOR.z1 - 0.1, Math.PI);
     // 看台（远侧 + 两端）与观众
@@ -111,11 +116,12 @@ export class Court3D {
   private floorTexSet(primary: string, secondary: string, nick: string) {
     this.floorTex?.dispose();
     this.floorTex = makeFloorTexture(primary, secondary, nick, this.quality === 'high' ? 1 : this.quality === 'medium' ? 0.8 : 0.55);
+    this.floorTex.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
     if (this.floor) (this.floor.material as THREE.MeshStandardMaterial).map = this.floorTex;
   }
   private drawLed(a: string, b: string) {
-    const c = this.ledCv.getContext('2d')!; c.fillStyle = '#080b14'; c.fillRect(0, 0, 1024, 64); c.font = '800 36px "Microsoft YaHei",system-ui'; c.textBaseline = 'middle'; c.fillStyle = '#6fd0ff';
-    c.fillText(`${a}    ·    ${b}    ·    FINAL BUZZER    ·`, 20, 34); this.ledTex.needsUpdate = true;
+    const c = this.ledCv.getContext('2d')!; c.fillStyle = '#080b14'; c.fillRect(0, 0, 1200, 90); c.font = '800 50px "Microsoft YaHei","PingFang SC",system-ui'; c.textBaseline = 'middle'; c.fillStyle = '#6fd0ff';
+    c.fillText(`${a}   ·   ${b}   ·   FINAL BUZZER   ·`, 24, 48); this.ledTex.needsUpdate = true;
   }
 
   private buildCrowd(rows: number) {
@@ -206,14 +212,33 @@ export class Court3D {
     this.floorTexSet('#' + new THREE.Color(h1).getHexString(), '#' + new THREE.Color(h2).getHexString(), g.sides[0].team.short);
     this.drawLed(g.sides[0].team.short, g.sides[1].team.short);
   }
+  /** 显示位置：逻辑位置 + 防重叠偏移（只影响画面，不影响比赛逻辑）。 */
+  /** 调试/近景截图用：只显示这一名球员 */
+  soloId: string | null = null;
+  readonly disp = new Map<string, { x: number; z: number; ox: number; oz: number }>();
+  private separate(g: LiveGame, dt: number) {
+    const list: LP[] = []; for (const s of g.sides) for (const p of s.court) list.push(p);
+    for (const p of list) { let d = this.disp.get(p.id); if (!d) { d = { x: p.x, z: p.y, ox: 0, oz: 0 }; this.disp.set(p.id, d); } const k = Math.exp(-2.5 * dt); d.ox *= k; d.oz *= k; d.x = p.x + d.ox; d.z = p.y + d.oz; }
+    const R = 1.0, holder = g.ball.holder;
+    for (let it = 0; it < 6; it++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = this.disp.get(list[i].id)!, b = this.disp.get(list[j].id)!; let dx = a.x - b.x, dz = a.z - b.z; let d = Math.hypot(dx, dz);
+      if (d >= R) continue; if (d < 0.02) { dx = ((i * 7 + j) % 5) - 2 || 1; dz = ((i + j * 3) % 5) - 2; d = Math.hypot(dx, dz); }
+      const push = (R - d) * 0.5; const wa = list[i] === holder ? 0.35 : 1, wb = list[j] === holder ? 0.35 : 1, ws = wa + wb; const nx = dx / d, nz = dz / d;
+      a.ox += nx * push * 2 * wa / ws; a.oz += nz * push * 2 * wa / ws; b.ox -= nx * push * 2 * wb / ws; b.oz -= nz * push * 2 * wb / ws;
+      a.x = list[i].x + a.ox; a.z = list[i].y + a.oz; b.x = list[j].x + b.ox; b.z = list[j].y + b.oz;
+    }
+    for (const p of list) { const d = this.disp.get(p.id)!; const m = Math.hypot(d.ox, d.oz); if (m > 1.8) { d.ox *= 1.8 / m; d.oz *= 1.8 / m; d.x = p.x + d.ox; d.z = p.y + d.oz; } }
+  }
+  /** 球员头顶/脚下的屏幕坐标（用显示位置，与模型对齐）。 */
+  projectPlayer(p: LP, z: number, out: [number, number]): boolean { const d = this.disp.get(p.id); return this.project(d ? d.x : p.x, d ? d.z : p.y, z, out); }
   private viewOf(p: LP): PlayerView {
     let v = this.players.get(p.id); if (v) return v;
     const hs = hash(p.id); const sc = this.sideColors[p.side];
     const build = p.pos === 'C' || p.pos === 'PF' ? 'big' : p.pos === 'PG' || p.pos === 'SG' ? 'guard' : 'wing';
     const spec: AthleteSpec = {
       height: p.h / 100, build, bulk: ((hs >>> 3) % 9) / 4 - 1,
-      skin: hs % 6, jersey: sc[0], shorts: sc[1], trim: sc[2], shoe: [0xf2f2f2, 0x14161c, 0xff5a3c, 0x3cc4ff, 0xffd23c][(hs >>> 12) % 5], sock: sc[3],
-      hair: [1, 1, 2, 2, 0, 3, 4, 1][(hs >>> 5) % 8], hairColor: HAIRS[(hs >>> 17) % HAIRS.length], lefty: (hs >>> 9) % 7 === 0, number: p.num,
+      skin: skinOf(hs), face: faceOf(hs), jersey: sc[0], shorts: sc[1], trim: sc[2], shoe: [0xf2f2f2, 0x14161c, 0xff5a3c, 0x3cc4ff, 0xffd23c][(hs >>> 12) % 5], sock: sc[3],
+      hair: [1, 1, 2, 2, 0, 3, 4, 5, 2, 1][(hs >>> 5) % 10], hairColor: HAIRS[(hs >>> 17) % HAIRS.length], lefty: (hs >>> 9) % 7 === 0, number: p.num,
     };
     const rig = buildAthlete(this.asset, spec); this.scene.add(rig.root);
     const mo = new Motion(rig);
@@ -233,7 +258,7 @@ export class Court3D {
     this.w = cssW; this.h = cssH;
     const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
     const cap = this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1;
-    this.renderer.setPixelRatio(Math.min(dpr, cap)); this.renderer.setSize(cssW, cssH, false);
+    this.renderer.setPixelRatio(Math.min(dpr, cap) * Court3D.pxScale); this.renderer.setSize(cssW, cssH, false);
     this.camera.aspect = cssW / cssH; this.camera.updateProjectionMatrix();
   }
   burst(x: number, y: number, z: number, col: string, n = 16, speed = 3) {
@@ -250,17 +275,18 @@ export class Court3D {
   }
   setQuality(q: Quality) { this.quality = q; }
 
-  draw(g: LiveGame, o: Draw3D) {
+  draw(g: LiveGame, o: Draw3D, render = true) {
     const dt = Math.min(0.05, Math.max(0.0001, o.dt));
     this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc > 1) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
     this.teamPalette(g);
     const t = o.time;
     const b = g.ball;
     // ---- 球员 ----
+    this.separate(g, dt);
     const seen = new Set<string>();
     for (const side of g.sides) for (const p of side.court) {
       seen.add(p.id);
-      const v = this.viewOf(p); v.rig.root.visible = true;
+      const v = this.viewOf(p); v.rig.root.visible = !this.soloId || this.soloId === p.id;
       const vx = (p.x - v.lastX) / dt, vz = (p.y - v.lastZ) / dt; v.lastX = p.x; v.lastZ = p.y;
       if (v.init) { v.vx += (vx - v.vx) * (1 - Math.exp(-14 * dt)); v.vz += (vz - v.vz) * (1 - Math.exp(-14 * dt)); } else { v.vx = p.vx; v.vz = p.vy; v.init = true; }
       const sp = Math.hypot(v.vx, v.vz);
@@ -280,16 +306,16 @@ export class Court3D {
       else if (sp > 0.8) { tx = v.vx; tz = v.vz; rate = 12; }
       const targetYaw = -Math.atan2(tz, tx);
       let dy = targetYaw - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; v.yaw += dy * (1 - Math.exp(-rate * dt));
-      v.rig.root.position.set(p.x, this.liftOf(p), p.y); v.rig.root.rotation.set(0, v.yaw, 0); v.rig.root.updateMatrixWorld(true);
+      const dp = this.disp.get(p.id)!; v.rig.root.position.set(dp.x, this.liftOf(p), dp.z); v.rig.root.rotation.set(0, v.yaw, 0); v.rig.root.updateMatrixWorld(true);
       const fx = Math.cos(-v.yaw), fz = Math.sin(-v.yaw);
       const vFwd = v.vx * fx + v.vz * fz, vSide = (v.vx * -fz + v.vz * fx);
       const pin: PoseIn = {
-        dt, mode, speed: sp, vFwd, vSide, dist: Math.hypot(p.x - (v.rig.root.userData.px ?? p.x), p.y - (v.rig.root.userData.pz ?? p.y)), sprint: p.intent.sprint, energy: p.energy,
+        dt, mode, speed: sp, vFwd, vSide, dist: Math.hypot(dp.x - (v.rig.root.userData.px ?? dp.x), dp.z - (v.rig.root.userData.pz ?? dp.z)), sprint: p.intent.sprint, energy: p.energy,
         meter: g.ft && g.ft.shooter === p ? g.ft.meter : p.act === 'shoot' ? p.meter : p.anim.follow > 0 ? 1.1 : 0,
         finishK: p.act === 'finish' ? p.actT / Math.max(0.1, p.actDur) : 0, dunk: p.shotKind === 'dunk', follow: p.anim.follow, passK: 1 - p.anim.pass / 0.3, swipeK: 1 - p.anim.swipe / 0.3, land: p.anim.land / 0.25,
         jumpK: 0, holder, time: t, callPass: p.ai.wantT > 0 || p.intent.callPass, stunned: p.stun > 0, handUp: defending && p.mark && Math.hypot(p.mark.x - p.x, p.mark.y - p.y) < 2.2 ? 1 : 0,
       };
-      v.rig.root.userData.px = p.x; v.rig.root.userData.pz = p.y;
+      v.rig.root.userData.px = dp.x; v.rig.root.userData.pz = dp.z;
       // 朝向球的头部转动
       const look = Math.atan2(b.x - p.x, b.y - p.y); void look;
       v.mo.update(pin);
@@ -316,7 +342,7 @@ export class Court3D {
     // ---- 镜头 ----
     this.updateCamera(g, dt);
     // ---- 渲染 ----
-    this.renderer.render(this.scene, this.camera);
+    if (render) this.renderer.render(this.scene, this.camera);
   }
 
   private updateParticles(dt: number) {
@@ -337,13 +363,13 @@ export class Court3D {
     let fx = hold ? hold.x : b.x; const dir = hold ? attackDir(g, hold.side) : 0; fx += dir * 2.4;
     // 取场上球员的重心做轻微修正，让构图以球员为主
     let cx = 0, n = 0; for (const s of g.sides) for (const p of s.court) { cx += p.x; n++; } cx /= Math.max(1, n);
-    const target = fx * 0.65 + cx * 0.35;
+    const small = this.h < 480; const target = small ? fx * 0.85 + cx * 0.15 : fx * 0.7 + cx * 0.3;
     const aspect = this.camera.aspect; const fov = aspect < 1.3 ? 34 : aspect > 2 ? 30 : 31;
     this.camera.fov = fov; this.camera.updateProjectionMatrix();
     let lo = 1e9, hi = -1e9; const bx0 = hold ? hold.x : b.x; for (const s of g.sides) for (const p of s.court) { if (Math.abs(p.x - bx0) < 10) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); } }
-    const spread = hi > lo ? hi - lo : 8; const wantW = Math.max(12, Math.min(18, spread + 5)); this.zoomW += (wantW - this.zoomW) * (1 - Math.exp(-2 * dt));
+    const spread = hi > lo ? hi - lo : 8; const wantW = small ? Math.max(9.5, Math.min(14.5, spread * 0.72 + 3)) : Math.max(11, Math.min(17, spread + 4)); this.zoomW += (wantW - this.zoomW) * (1 - Math.exp(-2 * dt));
     const halfW = this.zoomW / 2; const hf = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect) / 2;
-    const dist = Math.max(14.5, Math.min(30, halfW / Math.tan(hf)));
+    const dist = Math.max(11.5, Math.min(30, halfW / Math.tan(hf)));
     const lim = Math.max(halfW - 0.5, 4); const tx = Math.max(lim, Math.min(COURT_L - lim, target));
     this.camX += (tx - this.camX) * (1 - Math.exp(-3.2 * dt));
     const shake = this.shakeAmp > 0.02 ? (Math.random() - 0.5) * this.shakeAmp * 0.14 : 0; this.shakeAmp *= Math.pow(0.02, dt);

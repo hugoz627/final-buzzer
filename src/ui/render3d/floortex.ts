@@ -14,16 +14,16 @@ export function makeFloorTexture(primary: string, secondary: string, nick: strin
   const X = (x: number) => (x - FLOOR.x0) * ppm, Z = (z: number) => (z - FLOOR.z0) * ppm;
   const r = rng(11);
   // 木地板：沿场长方向的条板
-  const plank = 0.1 * ppm;
+  const plank = 0.19 * ppm;
   for (let y = 0; y < Hh; y += plank) {
-    const tone = 0.9 + r() * 0.16;
+    const tone = 0.95 + r() * 0.08;
     const base = `rgb(${Math.round(190 * tone)},${Math.round(132 * tone)},${Math.round(70 * tone)})`;
-    c.fillStyle = base; c.fillRect(0, y, W, plank - 1);
-    // 条板接缝（错缝）
-    c.fillStyle = 'rgba(60,32,12,0.35)'; c.fillRect(0, y + plank - 1, W, 1);
-    for (let x = -r() * 3 * ppm; x < W; x += (2.4 + r() * 2.4) * ppm) { c.fillStyle = 'rgba(60,32,12,0.28)'; c.fillRect(x, y, 1, plank); }
+    c.fillStyle = base; c.fillRect(0, y, W, plank);
+    // 条板接缝（错缝）：线很淡，远处缩小时不会发花
+    c.fillStyle = 'rgba(60,32,12,0.16)'; c.fillRect(0, y + plank - 1, W, 1);
+    for (let x = -r() * 3 * ppm; x < W; x += (2.4 + r() * 2.4) * ppm) { c.fillStyle = 'rgba(60,32,12,0.14)'; c.fillRect(x, y, 1, plank); }
     // 木纹
-    c.strokeStyle = `rgba(110,62,24,${0.06 + r() * 0.07})`; c.lineWidth = 1;
+    c.strokeStyle = `rgba(110,62,24,${0.03 + r() * 0.03})`; c.lineWidth = 1;
     for (let k = 0; k < 4; k++) { const yy = y + r() * plank; c.beginPath(); c.moveTo(0, yy); for (let x = 0; x < W; x += 80) c.lineTo(x, yy + Math.sin(x * 0.01 + k) * 1.2); c.stroke(); }
   }
   // 场外一圈压暗（边线外的木地板）

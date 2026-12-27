@@ -23,11 +23,17 @@ export class Hud {
     // 名牌与控制标记
     for (const side of g.sides) for (const p of side.court) {
       const ctl = o.ctlIds.has(p.id); const holder = g.ball.holder === p; if (!ctl && !holder) continue;
-      if (!court.project(p.x, p.y, p.h / 100 + 0.35 + (p.act === 'finish' ? 0.6 : 0), pt)) continue;
+      if (!court.projectPlayer(p, p.h / 100 + 0.35 + (p.act === 'finish' ? 0.6 : 0), pt)) continue;
       if (ctl) { c.fillStyle = '#ffe066'; c.beginPath(); c.moveTo(pt[0], pt[1] + 2); c.lineTo(pt[0] - 7, pt[1] - 10); c.lineTo(pt[0] + 7, pt[1] - 10); c.closePath(); c.fill(); }
       if (ctl && (p.act === 'shoot' || (g.ft && g.ft.shooter === p && g.ft.shooting))) this.meter(g, p, pt[0], pt[1] - 22);
     }
-    for (const side of g.sides) for (const p of side.court) { if (!o.ctlIds.has(p.id) && g.ball.holder !== p) continue; if (!court.project(p.x, p.y, 0, pt)) continue; this.tag(p, pt[0], pt[1] + 16, side.team.colors[0]); }
+    // 名牌：只给受控球员和持球人，互相错开不遮挡
+    const used: { x: number; y: number; w: number }[] = [];
+    for (const side of g.sides) for (const p of side.court) {
+      if (!o.ctlIds.has(p.id) && g.ball.holder !== p) continue; if (!court.projectPlayer(p, 0, pt)) continue;
+      let ty = pt[1] + 16; const tw = 150; for (let k = 0; k < 4; k++) { const hit = used.find((u) => Math.abs(u.x - pt[0]) < (u.w + tw) / 2 && Math.abs(u.y - ty) < 24); if (!hit) break; ty = hit.y + 25; }
+      used.push({ x: pt[0], y: ty, w: tw }); this.tag(p, pt[0], ty, side.team.colors[0]);
+    }
     this.popups(court, o.popups);
     this.board(g);
     this.banner(o.banner);

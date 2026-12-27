@@ -6,5 +6,5 @@ export default defineConfig({
   base: './',
   plugins: [viteSingleFile()],
   define: { __SINGLE_FILE__: 'true' },
-  build: { target: 'es2022', outDir: 'dist-single', emptyOutDir: true },
+  build: { target: 'es2022', outDir: 'dist-single', emptyOutDir: true, assetsInlineLimit: 100_000_000 },
 });
