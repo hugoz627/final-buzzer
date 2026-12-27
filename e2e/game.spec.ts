@@ -38,3 +38,21 @@ test('体验模式有标记，正式存档没有体验页', async ({ page }) => 
   await expect(page.locator('.exp-bar')).toHaveCount(0);
   await expect(page.locator('.tab', { hasText: '体验' })).toHaveCount(0);
 });
+
+test('自定义名单：改队名 → 用它开局 → 经营界面显示新队名；注入内容被当作纯文本', async ({ page }) => {
+  const errs = collectErrors(page);
+  await page.goto('/?q=low&px=0.3');
+  await page.getByRole('button', { name: /^自定义名单/ }).click();
+  await expect(page.getByRole('heading', { name: '自定义名单' })).toBeVisible();
+  const city = page.locator('input[type=text]').first();
+  await city.fill('<b>测试城');
+  await city.dispatchEvent('change');
+  await expect(city).not.toHaveValue(/[<>]/);
+  await page.getByRole('button', { name: '用这个名单开始新游戏' }).click();
+  await expect(page.locator('.card').first()).toContainText('使用自定义名单');
+  await page.getByRole('button', { name: /^以/ }).click();
+  await page.waitForSelector('.hub');
+  await expect(page.locator('.hub-head')).toContainText('测试城');
+  await expect(page.locator('.hub img')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});

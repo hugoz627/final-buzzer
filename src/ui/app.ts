@@ -5,6 +5,7 @@ import type { AudioSink, KeyValueStore } from '../platform/types';
 import { GAME_NAME, GAME_NAME_EN, SEASON_LENGTH_LABEL, type SeasonLength } from '../core/constants';
 import { configureNewGame, createLeague, teamOvr, teamName } from '../core/league';
 import { createExperienceLeague } from '../core/experience';
+import { applyRoster, exportRoster } from '../core/roster-io';
 import { SLOTS, deleteSlot, exportSave, importSave, loadSlot, saveSlot, slotMeta, type SlotId } from '../core/save';
 import type { GameSave } from '../core/types';
 import { modal, toast, logo, table } from './widgets';
@@ -17,6 +18,8 @@ export interface Prefs { quality: 'high' | 'medium' | 'low'; muted: boolean; ctl
 export interface App {
   root: HTMLElement; store: KeyValueStore; audio: AudioSink; touch: boolean;
   save: GameSave | null; slot: SlotId | null; prefs: Prefs;
+  /** 自定义名单编辑器做好的待开局联盟；选队页会用它代替随机联盟 */
+  pendingLeague: GameSave | null;
   go(screen: 'title' | 'new' | 'hub' | 'quick' | 'mini' | 'roster' | 'saves'): void;
   persist(): void; expBar(): void; savePrefs(): void;
 }
@@ -30,7 +33,7 @@ export function startApp(root: HTMLElement) {
   const qp = new URLSearchParams(location.search).get('q'); if (qp === 'high' || qp === 'medium' || qp === 'low') prefs.quality = qp;
   audio.setMuted(prefs.muted);
   const app: App = {
-    root, store, audio, touch, save: null, slot: null, prefs,
+    root, store, audio, touch, save: null, slot: null, prefs, pendingLeague: null,
     go(screen) { clear(root); screens[screen](app); app.expBar(); },
     persist() { if (app.save && app.slot) { try { saveSlot(store, app.slot, app.save); } catch (e) { toast(`存档失败：${(e as Error).message}`); } } },
     savePrefs() { store.set('fb:prefs', JSON.stringify(app.prefs)); audio.setMuted(app.prefs.muted); },
@@ -60,7 +63,7 @@ function renderTitle(app: App) {
       btn('体验模式（作弊 / 跳转 / 与正式存档隔离）', () => { const m = slotMeta(app.store, 'exp'); if (m) { const s = loadSlot(app.store, 'exp'); if (s) { modal('体验模式', h('p', null, '发现已有体验存档。'), [{ label: '继续体验', cls: 'primary', fn: () => { app.save = s; app.slot = 'exp'; app.go('hub'); } }, { label: '新建体验（覆盖）', fn: () => app.go('new') }, { label: '取消' }]); return; } } app.go('new'); }),
       btn('快速比赛', () => app.go('quick')),
       btn('小游戏：投篮练习 / 三分大赛', () => app.go('mini')),
-      btn('自定义名单（开发中）', () => toast('自定义名单编辑器开发中，格式见 docs/roster-format.md')),
+      btn('自定义名单（改队名 / 球员 / 配色 / 能力，导入导出 JSON）', () => app.go('roster')),
       btn('存档管理 / 导入导出', () => app.go('saves')),
       btn(app.prefs.muted ? '音效：关' : '音效：开', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); })),
     h('p', { class: 'muted', style: { fontSize: '12px', maxWidth: '520px', textAlign: 'center' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'))));
@@ -69,7 +72,8 @@ function renderTitle(app: App) {
 function renderNew(app: App) {
   let experience = false;
   const seed = (Date.now() ^ 0x5bd1e995) >>> 0;
-  let s = createLeague({ seed, userTeam: 0 });
+  const custom = !!app.pendingLeague;
+  let s = app.pendingLeague ?? createLeague({ seed, userTeam: 0 });
   let sel = 0; let len: SeasonLength = 'short'; let diff: 'easy' | 'normal' | 'hard' = app.prefs.difficulty; let name = '我的球队';
   const body = h('div');
   const draw = () => {
@@ -82,7 +86,8 @@ function renderNew(app: App) {
         h('label', null, '赛季长度 ', h('select', { onchange: (e: Event) => { len = (e.target as HTMLSelectElement).value as SeasonLength; } }, ...(['short', 'standard', 'full'] as SeasonLength[]).map((k) => h('option', { value: k, ...(k === len ? { selected: true } : {}) }, SEASON_LENGTH_LABEL[k])))),
         h('label', null, '难度 ', h('select', { onchange: (e: Event) => { diff = (e.target as HTMLSelectElement).value as 'easy' | 'normal' | 'hard'; } }, ...([['easy', '轻松'], ['normal', '标准'], ['hard', '硬核']] as const).map(([k, t]) => h('option', { value: k, ...(k === diff ? { selected: true } : {}) }, t)))),
         h('label', { class: 'tgl' }, h('input', { type: 'checkbox', ...(experience ? { checked: true } : {}), onchange: (e: Event) => { experience = (e.target as HTMLInputElement).checked; } }), h('span', null, '体验模式', h('span', { class: 'badge-exp', style: { marginLeft: '6px' } }, '隔离存档'))),
-        h('button', { class: 'btn', onclick: () => { s = createLeague({ seed: (Date.now() ^ 0x9e3779b1) >>> 0, userTeam: 0 }); sel = 0; draw(); } }, '重新生成联盟'))));
+        custom ? h('span', { class: 'pill' }, '使用自定义名单') : null,
+        h('button', { class: 'btn', onclick: () => { app.pendingLeague = null; s = createLeague({ seed: (Date.now() ^ 0x9e3779b1) >>> 0, userTeam: 0 }); sel = 0; if (custom) app.go('new'); else draw(); } }, custom ? '放弃自定义名单' : '重新生成联盟'))));
     for (const conf of [0, 1]) {
       body.appendChild(h('h3', null, conf === 0 ? '东部' : '西部'));
       body.appendChild(table([
@@ -101,8 +106,9 @@ function renderNew(app: App) {
         const go = () => {
           app.prefs.difficulty = diff; app.savePrefs();
           let ns: GameSave;
-          if (experience) { ns = createExperienceLeague({ seed: s.seed, userTeam: sel, name }); configureNewGame(ns, { user: sel, settings: { seasonLength: len, difficulty: diff }, name }); ns.flags.godFinance = true; ns.flags.capFree = true; ns.flags.scoutAll = true; }
+          if (experience) { ns = createExperienceLeague({ seed: s.seed, userTeam: sel, name }); if (custom) applyRoster(ns, exportRoster(s)); configureNewGame(ns, { user: sel, settings: { seasonLength: len, difficulty: diff }, name }); ns.flags.godFinance = true; ns.flags.capFree = true; ns.flags.scoutAll = true; }
           else { ns = s; ns.mode = 'normal'; configureNewGame(ns, { user: sel, settings: { seasonLength: len, difficulty: diff }, name }); }
+          if (app.pendingLeague) { ns.custom = { name: '自定义名单' }; app.pendingLeague = null; }
           app.save = ns; app.slot = slot; app.persist(); app.go('hub');
         };
         if (slotMeta(app.store, slot)) modal('覆盖存档？', h('p', null, `槽位 ${slot === 'exp' ? '体验' : slot} 已有存档，将被覆盖。`), [{ label: '覆盖', cls: 'danger', fn: go }, { label: '取消' }]); else go();
