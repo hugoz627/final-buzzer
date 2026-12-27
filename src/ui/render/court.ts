@@ -29,13 +29,13 @@ export class CourtRenderer {
 
   resize(w: number, h: number) {
     this.W = w; this.H = h;
-    this.floorTop = h * 0.2; this.floorH = h * 0.66;
+    this.floorTop = h * 0.3; this.floorH = h * 0.52;
     const vis = w / h > 1.5 ? 19 : 16;
     this.ppm = w / vis;
   }
   /** 世界 → 屏幕 */
   proj(x: number, y: number, z = 0): [number, number, number] {
-    const d = Math.max(-0.05, Math.min(1.05, y / COURT_W));
+    const d = Math.max(-0.3, Math.min(1.6, y / COURT_W));
     const sc = 0.74 + 0.26 * d;
     const sx = this.W / 2 + (x - this.camX) * this.ppm * sc;
     const sy = this.floorTop + this.floorH * (d * (0.74 + 0.26 * d)) - z * this.ppm * sc;
@@ -258,7 +258,7 @@ export class CourtRenderer {
     c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(-H * 0.115, sh + H * 0.02, H * 0.23, H * 0.018);
     // 号码
     c.fillStyle = c2; c.font = `bold ${Math.max(7, H * 0.1)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(String(p.num), 0, sh + (hip - sh) * 0.45);
+    c.save(); c.scale(face, 1); c.fillText(String(p.num), 0, sh + (hip - sh) * 0.45); c.restore();
     // 手臂
     const holder = g.ball.holder === p;
     c.strokeStyle = skin; c.lineWidth = lw * 0.85;
@@ -342,7 +342,7 @@ export class CourtRenderer {
   }
 
   private drawHud(g: LiveGame, o: DrawOpts) {
-    const c = this.ctx; const W = this.W; const s = Math.max(0.7, Math.min(1.25, W / 900));
+    const c = this.ctx; const W = this.W; const s = Math.max(0.6, Math.min(1.25, W / 900, this.H / 520));
     const bw = 360 * s, bh = 52 * s, bx = W / 2 - bw / 2, by = 8;
     c.fillStyle = 'rgba(10,13,22,0.9)'; roundRect(c, bx, by, bw, bh, 10 * s); c.fill();
     const team = (i: 0 | 1, x: number, align: CanvasTextAlign) => {

@@ -59,7 +59,7 @@ function renderTitle(app: App) {
       btn('体验模式（作弊 / 跳转 / 与正式存档隔离）', () => { const m = slotMeta(app.store, 'exp'); if (m) { const s = loadSlot(app.store, 'exp'); if (s) { modal('体验模式', h('p', null, '发现已有体验存档。'), [{ label: '继续体验', cls: 'primary', fn: () => { app.save = s; app.slot = 'exp'; app.go('hub'); } }, { label: '新建体验（覆盖）', fn: () => app.go('new') }, { label: '取消' }]); return; } } app.go('new'); }),
       btn('快速比赛', () => app.go('quick')),
       btn('小游戏：投篮练习 / 三分大赛', () => app.go('mini')),
-      btn('自定义名单', () => app.go('roster')),
+      btn('自定义名单（开发中）', () => toast('自定义名单编辑器开发中，格式见 docs/roster-format.md')),
       btn('存档管理 / 导入导出', () => app.go('saves')),
       btn(app.prefs.muted ? '音效：关' : '音效：开', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); })),
     h('p', { class: 'muted', style: { fontSize: '12px', maxWidth: '520px', textAlign: 'center' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'))));
