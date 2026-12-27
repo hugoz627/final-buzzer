@@ -11,6 +11,7 @@ async function enterGame(page: import('@playwright/test').Page) {
 
 test('亲自上场：键盘移动、投篮、暂停菜单', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', '键盘用例只在桌面跑');
+  test.setTimeout(240_000);   // 无头浏览器软件渲染 3D，比真机慢很多
   const errs = collectErrors(page);
   await enterGame(page);
   await shot(page, 'desktop-intro');
@@ -22,8 +23,8 @@ test('亲自上场：键盘移动、投篮、暂停菜单', async ({ page }, inf
   await shot(page, 'desktop-play');
   await page.keyboard.up('KeyD'); await page.keyboard.up('ShiftLeft');
   for (let i = 0; i < 5; i++) { await page.keyboard.down('KeyJ'); await page.waitForTimeout(520); await page.keyboard.up('KeyJ'); await page.waitForTimeout(1200); }
-  const after = await page.evaluate(() => { const g = (window as unknown as { __fb: { g: { t: number; score: number[]; q: number } } }).__fb.g; return { t: g.t, q: g.q, score: g.score }; });
-  expect(after.t < before.t || after.q > 1).toBeTruthy();
+  // 软件渲染很慢，比赛时钟靠真实帧推进：最多等 60 秒看到时钟走动
+  await page.waitForFunction((t0) => { const g = (window as unknown as { __fb: { g: { t: number; q: number } } }).__fb.g; return g.t < t0 || g.q > 1; }, before.t, { timeout: 60_000 });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: '暂停' })).toBeVisible();
   await shot(page, 'desktop-pause');

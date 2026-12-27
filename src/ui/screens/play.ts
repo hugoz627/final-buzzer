@@ -239,6 +239,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
   function frame(now: number) {
     if (dead) return;
     raf = requestAnimationFrame(frame);
+    if ((window as unknown as { __fbFreeze?: boolean }).__fbFreeze) { last = now; return; }   // 取样脚本按固定时间步自己推进，保证可复现
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const f = input.poll();
     if (state === 'run') {

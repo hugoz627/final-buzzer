@@ -218,16 +218,16 @@ export class Court3D {
   readonly disp = new Map<string, { x: number; z: number; ox: number; oz: number }>();
   private separate(g: LiveGame, dt: number) {
     const list: LP[] = []; for (const s of g.sides) for (const p of s.court) list.push(p);
-    for (const p of list) { let d = this.disp.get(p.id); if (!d) { d = { x: p.x, z: p.y, ox: 0, oz: 0 }; this.disp.set(p.id, d); } const k = Math.exp(-2.5 * dt); d.ox *= k; d.oz *= k; d.x = p.x + d.ox; d.z = p.y + d.oz; }
-    const R = 1.0, holder = g.ball.holder;
-    for (let it = 0; it < 6; it++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    for (const p of list) { let d = this.disp.get(p.id); if (!d) { d = { x: p.x, z: p.y, ox: 0, oz: 0 }; this.disp.set(p.id, d); } const k = Math.exp(-1.6 * dt); d.ox *= k; d.oz *= k; d.x = p.x + d.ox; d.z = p.y + d.oz; }
+    const R = 1.25, holder = g.ball.holder;
+    for (let it = 0; it < 8; it++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const a = this.disp.get(list[i].id)!, b = this.disp.get(list[j].id)!; let dx = a.x - b.x, dz = a.z - b.z; let d = Math.hypot(dx, dz);
       if (d >= R) continue; if (d < 0.02) { dx = ((i * 7 + j) % 5) - 2 || 1; dz = ((i + j * 3) % 5) - 2; d = Math.hypot(dx, dz); }
       const push = (R - d) * 0.5; const wa = list[i] === holder ? 0.35 : 1, wb = list[j] === holder ? 0.35 : 1, ws = wa + wb; const nx = dx / d, nz = dz / d;
       a.ox += nx * push * 2 * wa / ws; a.oz += nz * push * 2 * wa / ws; b.ox -= nx * push * 2 * wb / ws; b.oz -= nz * push * 2 * wb / ws;
       a.x = list[i].x + a.ox; a.z = list[i].y + a.oz; b.x = list[j].x + b.ox; b.z = list[j].y + b.oz;
     }
-    for (const p of list) { const d = this.disp.get(p.id)!; const m = Math.hypot(d.ox, d.oz); if (m > 1.8) { d.ox *= 1.8 / m; d.oz *= 1.8 / m; d.x = p.x + d.ox; d.z = p.y + d.oz; } }
+    for (const p of list) { const d = this.disp.get(p.id)!; const m = Math.hypot(d.ox, d.oz); if (m > 2.6) { d.ox *= 2.6 / m; d.oz *= 2.6 / m; d.x = p.x + d.ox; d.z = p.y + d.oz; } }
   }
   /** 球员头顶/脚下的屏幕坐标（用显示位置，与模型对齐）。 */
   projectPlayer(p: LP, z: number, out: [number, number]): boolean { const d = this.disp.get(p.id); return this.project(d ? d.x : p.x, d ? d.z : p.y, z, out); }
@@ -367,7 +367,7 @@ export class Court3D {
     const aspect = this.camera.aspect; const fov = aspect < 1.3 ? 34 : aspect > 2 ? 30 : 31;
     this.camera.fov = fov; this.camera.updateProjectionMatrix();
     let lo = 1e9, hi = -1e9; const bx0 = hold ? hold.x : b.x; for (const s of g.sides) for (const p of s.court) { if (Math.abs(p.x - bx0) < 10) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); } }
-    const spread = hi > lo ? hi - lo : 8; const wantW = small ? Math.max(9.5, Math.min(14.5, spread * 0.72 + 3)) : Math.max(11, Math.min(17, spread + 4)); this.zoomW += (wantW - this.zoomW) * (1 - Math.exp(-2 * dt));
+    const spread = hi > lo ? hi - lo : 8; const wantW = small ? Math.max(8, Math.min(12.5, spread * 0.6 + 2.5)) : Math.max(11, Math.min(17, spread + 4)); this.zoomW += (wantW - this.zoomW) * (1 - Math.exp(-2 * dt));
     const halfW = this.zoomW / 2; const hf = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect) / 2;
     const dist = Math.max(11.5, Math.min(30, halfW / Math.tan(hf)));
     const lim = Math.max(halfW - 0.5, 4); const tx = Math.max(lim, Math.min(COURT_L - lim, target));

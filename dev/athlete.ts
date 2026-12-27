@@ -61,3 +61,53 @@ win.follow = () => { const a = list[0]; win.view((a.root.position.x), 1.3, a.roo
 win.M = () => motions;
 import { torsoTable } from '../src/ui/render3d/garments';
 win.tt = () => { const a = list[0]; const body = a.model.getObjectByName('SuperHero_Male') as THREE.SkinnedMesh; const t = torsoTable(body.geometry, a.skeleton.bones); const o: number[][] = []; for (let y = 0.9; y <= 1.6; y += 0.05) o.push([+y.toFixed(2), +t.w(y).toFixed(3), +t.zf(y).toFixed(3), +t.zb(y).toFixed(3)]); return JSON.stringify(o); };
+/** 脚打滑检测：以给定速度跑，统计脚着地期间脚在世界坐标里的水平速度（米/秒），越接近 0 越好。 */
+win.slide = (speed: number, secs = 3) => {
+  const a = list[0], m = motions[0]; const dt = 1 / 60; a.root.position.set(0, 0, 0); a.root.rotation.y = 0;
+  const v = new THREE.Vector3(); const prev: Record<string, THREE.Vector3> = {}; const res: Record<string, number[]> = { l: [], r: [] };
+  for (let i = 0; i < secs * 60; i++) {
+    a.root.position.x += speed * dt; m.update({ ...basePin(), mode: speed > 0.5 ? 'run' : 'idle', speed, vFwd: speed, dist: speed * dt, dt });
+    for (const s of ['l', 'r']) { a.bones['foot_' + s].getWorldPosition(v); const p = prev[s]; if (p && i > 60 && v.y < 0.11 * a.dims.scale + 0.03) res[s].push(Math.hypot(v.x - p.x, v.z - p.z) / dt); prev[s] = v.clone(); }
+  }
+  const avg = (x: number[]) => (x.length ? +(x.reduce((c, d) => c + d, 0) / x.length).toFixed(2) : -1);
+  return { speed, planted: res.l.length + res.r.length, slideL: avg(res.l), slideR: avg(res.r) };
+};
+/** 拟合动作的原地速度：在 1.81 米身高下，找让着地脚水平速度最小的前进速度。 */
+win.fit = (clip: string) => {
+  const a = list[0]; a.mixer.stopAllAction(); const act = a.actions[clip]; act.reset().play(); act.setEffectiveWeight(1);
+  const d = act.getClip().duration; const N = Math.round(d * 60); const v = new THREE.Vector3();
+  // 先扫一遍得到每帧每只脚的局部位置（相对 root）
+  const foot: { y: number; x: number; z: number }[][] = [[], []];
+  for (let i = 0; i < N; i++) { a.mixer.setTime((i / N) * d); a.model.updateMatrixWorld(true); ['l', 'r'].forEach((s, k) => { a.bones['foot_' + s].getWorldPosition(v); a.root.worldToLocal(v); foot[k].push({ y: v.y, x: v.x, z: v.z }); }); }
+  let best = { v: 0, m: 1e9 };
+  for (let sp = 0.5; sp < 10; sp += 0.05) {
+    let sum = 0, n = 0;
+    for (let k = 0; k < 2; k++) { const ys = foot[k].map((f) => f.y); const lo = Math.min(...ys); for (let i = 0; i < N; i++) { const j = (i + 1) % N; if (ys[i] < lo + (win.fitTol as number ?? 0.025) && ys[j] < lo + (win.fitTol as number ?? 0.025)) { const dx = (foot[k][j].x - foot[k][i].x) / (d / N) + sp; const dz = (foot[k][j].z - foot[k][i].z) / (d / N); sum += Math.hypot(dx, dz); n++; } } }
+    const m = n ? sum / n : 1e9; if (m < best.m) best = { v: +sp.toFixed(2), m: +m.toFixed(2) };
+  }
+  return { clip, dur: d, ...best };
+};
+win.fit2 = (clip: string, tol: number) => {
+  const a = list[0]; a.mixer.stopAllAction(); const act = a.actions[clip]; act.reset().play(); act.setEffectiveWeight(1);
+  const d = act.getClip().duration; const N = Math.round(d * 60); const v = new THREE.Vector3();
+  const foot: { y: number; x: number; z: number }[][] = [[], []];
+  for (let i = 0; i < N; i++) { a.mixer.setTime((i / N) * d); a.model.updateMatrixWorld(true); ['l', 'r'].forEach((s, k) => { a.bones['foot_' + s].getWorldPosition(v); a.root.worldToLocal(v); foot[k].push({ y: v.y, x: v.x, z: v.z }); }); }
+  const out: number[][] = [];
+  for (let sp = 3; sp < 10; sp += 0.25) { const g: number[] = []; for (let k = 0; k < 2; k++) { const ys = foot[k].map((f) => f.y); const lo = Math.min(...ys); for (let i = 0; i < N; i++) { const j = (i + 1) % N; if (ys[i] < lo + tol && ys[j] < lo + tol) g.push(Math.hypot((foot[k][j].x - foot[k][i].x) / (d / N) + sp, (foot[k][j].z - foot[k][i].z) / (d / N))); } } g.sort((p, q) => p - q); out.push([sp, g.length, +(g[Math.floor(g.length / 2)] ?? 99).toFixed(2)]); }
+  return out.map((r) => r.join(':')).join(' ');
+};
+win.stance = (clip: string, tolY: number) => {
+  const a = list[0]; a.mixer.stopAllAction(); const act = a.actions[clip]; act.reset().play(); act.setEffectiveWeight(1);
+  const d = act.getClip().duration; const N = Math.round(d * 60); const v = new THREE.Vector3(); const foot: { y: number; x: number }[][] = [[], []];
+  for (let i = 0; i < N; i++) { a.mixer.setTime((i / N) * d); a.model.updateMatrixWorld(true); ['l', 'r'].forEach((s, k) => { a.bones['foot_' + s].getWorldPosition(v); a.root.worldToLocal(v); foot[k].push({ y: v.y, x: v.x }); }); }
+  const out: Record<string, number> = {};
+  for (let k = 0; k < 2; k++) { const ys = foot[k].map((f) => f.y), xs = foot[k].map((f) => f.x); const lo = Math.min(...ys); const sp: number[] = []; for (let i = 0; i < N; i++) { const j = (i + 1) % N; const dx = (xs[j] - xs[i]) / (d / N); if (dx < -0.5 && ys[i] < lo + tolY) sp.push(-dx); } sp.sort((p, q) => p - q); out['n' + k] = sp.length; out['med' + k] = +(sp[Math.floor(sp.length / 2)] ?? 0).toFixed(2); out['xr' + k] = +(Math.max(...xs) - Math.min(...xs)).toFixed(2); out['ylo' + k] = +lo.toFixed(3); out['yhi' + k] = +Math.max(...ys).toFixed(3); }
+  return JSON.stringify({ clip, ...out });
+};
+win.slide2 = (speed: number, secs = 3, tol = 0.025) => {
+  const a = list[0], m = motions[0]; const dt = 1 / 60; a.root.position.set(0, 0, 0); a.root.rotation.y = 0; const v = new THREE.Vector3();
+  const rec: { y: number; x: number; z: number }[][] = [[], []];
+  for (let i = 0; i < secs * 60; i++) { a.root.position.x += speed * dt; m.update({ ...basePin(), mode: speed > 0.5 ? 'run' : 'idle', speed, vFwd: speed, dist: speed * dt, dt }); ['l', 'r'].forEach((s, k) => { a.bones['foot_' + s].getWorldPosition(v); if (i > 60) rec[k].push({ y: v.y, x: v.x, z: v.z }); }); }
+  const g: number[] = []; for (let k = 0; k < 2; k++) { const lo = Math.min(...rec[k].map((r) => r.y)); for (let i = 1; i < rec[k].length; i++) if (rec[k][i].y < lo + tol && rec[k][i - 1].y < lo + tol) g.push(Math.hypot(rec[k][i].x - rec[k][i - 1].x, rec[k][i].z - rec[k][i - 1].z) / dt); }
+  g.sort((p, q) => p - q); return { speed, n: g.length, med: +(g[Math.floor(g.length / 2)] ?? -1).toFixed(2), p90: +(g[Math.floor(g.length * 0.9)] ?? -1).toFixed(2) };
+};

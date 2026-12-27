@@ -30,7 +30,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const dampV = (a: THREE.Vector3, b: THREE.Vector3, k: number, dt: number) => { const f = 1 - Math.exp(-k * dt); a.x += (b.x - a.x) * f; a.y += (b.y - a.y) * f; a.z += (b.z - a.z) * f; };
 
 // 动作的"原地速度"（米/秒，1.81 米身高时），由 dev/athlete.ts 的 measure 测得后微调
-export const CLIP_SPEED: Record<string, number> = { Walk_Loop: 0.78, Jog_Fwd_Loop: 4.7, Sprint_Loop: 6.6 };
+export const CLIP_SPEED: Record<string, number> = { Walk_Loop: 1.05, Jog_Fwd_Loop: 4.15, Sprint_Loop: 5.55 };   // 拟合：让着地脚的水平速度最接近 0（dev/athlete.ts 的 fit / stance）
+const LEG_K = { guard: 1.09 / 1.07, wing: 1, big: 1.04 / 1.07 };   // 腿越长，同一动作每步走得越远
 export const ANKLE_H = 0.106;        // 站立时踝关节离地高度（含鞋底），1.81 米身高的米
 const LOCO = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
 /** 各动作里踝关节最低点相对 ANKLE_H 的偏差（需要把模型抬高多少，1.81 米身高的米） */
@@ -60,7 +61,7 @@ const ZOF = (i: number) => (i === 0 ? 1 : -1);
 
 export class Motion {
   readonly ps = newPoseState();
-  private readonly S: number;
+  private readonly S: number; private readonly legK: number;
   private readonly domI: number;          // 0 = 右手
   private readonly zs: number;
   private tmpQ = new THREE.Quaternion();
@@ -71,7 +72,7 @@ export class Motion {
   private handT = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(readonly a: Athlete) {
-    this.S = a.dims.scale; this.domI = a.spec.lefty ? 1 : 0; this.zs = ZOF(this.domI);
+    this.legK = LEG_K[a.spec.build]; this.S = a.dims.scale; this.domI = a.spec.lefty ? 1 : 0; this.zs = ZOF(this.domI);
     this.mQ = a.model.quaternion.clone();
     for (const n of LOCO) { const act = a.actions[n]; act.reset(); act.play(); act.setEffectiveWeight(n === 'Idle_Loop' ? 1 : 0.0001); act.time = Math.random() * act.getClip().duration; }
     this.buildFingerAxes();
@@ -132,7 +133,7 @@ export class Motion {
   // ---------- 主更新 ----------
   update(p: PoseIn) {
     const { a, ps, S } = this; const dt = Math.min(0.05, p.dt);
-    const u = p.speed / S;                                    // 折算成 1.81 米身高时的速度
+    const u = p.speed / (S * this.legK);                      // 折算成 1.81 米身高、标准腿长时的速度
     const sw = CLIP_SPEED.Walk_Loop, sj = CLIP_SPEED.Jog_Fwd_Loop, ss = CLIP_SPEED.Sprint_Loop;
     const tw: Record<string, number> = { Idle_Loop: 0, Walk_Loop: 0, Jog_Fwd_Loop: 0, Sprint_Loop: 0 };
     if (u < 0.25) tw.Idle_Loop = 1;
