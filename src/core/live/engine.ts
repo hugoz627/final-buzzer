@@ -1,7 +1,7 @@
 import { COURT_L, COURT_W, HOOP_Y, RIM_H, FT_DIST } from '../constants';
 import { Rng, clamp } from '../rng';
 import {
-  accelOf, blockProb, dribbleLoseProb, fatigueMult, interceptProb, ovrOf, passErrorProb, reboundWeight,
+  accelOf, aiTimingSigma, blockProb, dribbleLoseProb, fatigueMult, interceptProb, ovrOf, passErrorProb, reboundWeight,
   shootingFoulProb, shotProb, sprintSpeed, stealProb,
 } from '../ability';
 import { emptyStat, type Player, type Tactics } from '../types';
@@ -296,11 +296,7 @@ export function setControlTo(g: LiveGame, side: 0 | 1, pid: string) { const s = 
 export function setHumanIntent(g: LiveGame, side: 0 | 1, it: Intent) { g.humanIntent[side] = it; }
 
 // =============== 时机 ===============
-export function aiSigma(g: LG, p: LP): number {
-  const sk = (p.r.iq * 0.5 + 40) / 100;
-  const diff = g.rules.difficulty === 'hard' ? 0.9 : g.rules.difficulty === 'easy' ? 1.12 : 1;
-  return 0.105 * (1.3 - sk * 0.45) * diff;
-}
+export function aiSigma(g: LG, p: LP): number { return aiTimingSigma(p.r.iq, g.rules.difficulty); }
 const IDEAL = 0.9;
 export function timingWindow(g: LG, p: LP): number {
   return 0.07 + 0.012 * (p.r.mid + p.r.thr) / 100 * 2 + (g.rules.shotAssist && g.sides[p.side].ctl === p.id ? 0.06 : 0);
@@ -698,7 +694,7 @@ function resolveRebound(g: LiveGame) {
     const d = dist(p, { x: r.x, y: r.y });
     if (d > 3.6) continue;
     const isDef = p.side !== r.side;
-    let w = reboundWeight(p.r.reb, p.r.jmp, p.h, d, p.r.str, isDef) * (p.stun > 0 ? 0.3 : 1);
+    let w = reboundWeight(p.r.reb, p.r.jmp, p.h, d, p.r.str, isDef) * (p.stun > 0 ? 0.3 : 1) * (isDef ? 1.45 : 1);
     if (p.jumpT > 0) w *= 1.25;
     if (g.sides[p.side].ctl === p.id && g.sides[p.side].ctlMode !== 'none') { if (p.intent.jump) w *= 1.0; }
     cands.push({ p, w });

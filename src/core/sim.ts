@@ -70,7 +70,7 @@ function possession(rng: Rng, O: ST, D: ST, dur: number, bonus: boolean, log: { 
   const r = rng.next();
   if (r < pThree) kind = 'three'; else if (rng.chance(pClose)) kind = rng.chance(clamp((p.r.jmp - 60) / 90 + (p.height - 195) / 90, 0, 0.35)) ? 'dunk' : 'close'; else kind = 'mid';
   const play = avg(oc.map((x) => x.p.r.iq * 0.4 + x.p.r.pas * 0.3 + x.p.r.hnd * 0.3));
-  const open = clamp(rng.normal(0.62 + (play - dDef) * 0.006 + (O.tac.offense === 'pnr' ? 0.03 : 0) - (D.tac.defense === 'zone' && kind !== 'three' ? 0.06 : 0) + (D.tac.defense === 'zone' && kind === 'three' ? 0.03 : 0), 0.3), 0, 1);
+  const open = clamp(rng.normal(0.68 + (play - dDef) * 0.006 + (O.tac.offense === 'pnr' ? 0.03 : 0) - (D.tac.defense === 'zone' && kind !== 'three' ? 0.06 : 0) + (D.tac.defense === 'zone' && kind === 'three' ? 0.03 : 0), 0.3), 0, 1);
   const dfd = rng.weighted(dc, (x) => 10 + (kind === 'three' || kind === 'mid' ? x.p.r.pdef : x.p.r.idef));
   const defR = kind === 'three' ? dfd.p.r.pdef : kind === 'mid' ? 0.55 * dfd.p.r.pdef + 0.45 * dfd.p.r.idef : 0.7 * dfd.p.r.idef + 0.3 * dfd.p.r.blk;
   const prob = shotProb(kind, p.r, { open, defRating: defR, heightDiff: dfd.p.height - p.height, energy: shooter.energy, timing: 0, moving: rng.chance(0.35) });

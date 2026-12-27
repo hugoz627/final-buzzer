@@ -11,7 +11,7 @@ import { ovrOf } from '../../core/ability';
 
 export interface PlayOpts {
   g: LiveGame; mode: 'play' | 'coach' | 'watch'; ctlSide: 0 | 1 | null; audio: AudioSink; touch: boolean;
-  title?: string; onExit: (finished: boolean) => void;
+  userSide: 0 | 1; title?: string; onExit: (finished: boolean) => void;
   onTip?: () => void;
 }
 
@@ -45,7 +45,10 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     rend.resize(canvas.width, canvas.height);
   };
-  const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
+  const tip = h('div', { class: 'portrait-tip' }, h('span', null, '📱 请把手机横过来，获得更大的球场和更顺手的按键'));
+  wrap.appendChild(tip);
+  const resizeTip = () => { const r = wrap.getBoundingClientRect(); tip.style.display = r.height > r.width ? '' : 'none'; };
+  const ro = new ResizeObserver(() => { resize(); resizeTip(); }); ro.observe(wrap); resize(); resizeTip();
 
   const ctlIds = () => { const s = new Set<string>(); for (const side of [0, 1] as const) { const p = controlled(g, side); if (p) s.add(p.id); } return s; };
   const nm = (p: LP) => p.name;
@@ -91,7 +94,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
     if (state === 'ended' || state === 'intro') return;
     if (state === 'run') pauseGame(g);
     state = 'menu';
-    const side = o.ctlSide ?? 0;
+    const side = o.ctlSide ?? o.userSide;
     const tgl = (label: string, get: () => boolean, set: (v: boolean) => void) => h('label', { class: 'tgl' }, h('input', { type: 'checkbox', ...(get() ? { checked: true } : {}), onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), label);
     setOverlay(h('div', { class: 'card menu' },
       h('h3', null, '暂停'),
@@ -144,7 +147,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
 
   function openBreak() {
     state = 'break';
-    const side = o.ctlSide ?? 0;
+    const side = o.ctlSide ?? o.userSide;
     const qLabel = g.q > g.rules.quarters ? '加时赛' : `第 ${g.q - 1} 节结束`;
     setOverlay(h('div', { class: 'card' }, h('h3', null, qLabel),
       h('div', { class: 'bigscore' }, h('span', null, g.sides[0].team.abbr), h('b', null, `${g.score[0]} : ${g.score[1]}`), h('span', null, g.sides[1].team.abbr)),
@@ -204,7 +207,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
       }
     }
     if (g.phase === 'break' && state === 'run') { openBreak(); }
-    if (g.phase === 'timeout' && state === 'run') openTimeout(o.ctlSide ?? 0);
+    if (g.phase === 'timeout' && state === 'run') openTimeout(o.ctlSide ?? o.userSide);
   }
   function openTimeoutAI(side: 0 | 1) {
     state = 'timeout';

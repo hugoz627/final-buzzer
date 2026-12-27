@@ -29,7 +29,7 @@ export class CourtRenderer {
 
   resize(w: number, h: number) {
     this.W = w; this.H = h;
-    this.floorTop = h * 0.2; this.floorH = h * 0.64;
+    this.floorTop = h * 0.2; this.floorH = h * 0.66;
     const vis = w / h > 1.5 ? 19 : 16;
     this.ppm = w / vis;
   }
@@ -108,17 +108,16 @@ export class CourtRenderer {
 
   private drawFloor(g: LiveGame, _o: DrawOpts) {
     const c = this.ctx;
-    // 地板
-    this.path([[0, 0], [COURT_L, 0], [COURT_L, COURT_W], [0, COURT_W]], 0, true);
-    const [, y0] = this.proj(0, 0); const [, y1] = this.proj(0, COURT_W);
-    const fg = c.createLinearGradient(0, y0, 0, y1); fg.addColorStop(0, FLOOR_B); fg.addColorStop(1, FLOOR_A);
+    // 地板（含场外的一圈）
+    this.path([[-12, -0.01], [COURT_L + 12, -0.01], [COURT_L + 12, COURT_W + 6], [-12, COURT_W + 6]], 0, true);
+    const [, y0] = this.proj(0, 0); const [, y1] = this.proj(0, COURT_W + 6);
+    const fg = c.createLinearGradient(0, y0, 0, y1); fg.addColorStop(0, FLOOR_B); fg.addColorStop(0.7, FLOOR_A); fg.addColorStop(1, '#8c5a2e');
     c.fillStyle = fg; c.fill();
-    // 地板条纹
-    c.strokeStyle = 'rgba(90,50,20,0.16)'; c.lineWidth = 1;
-    for (let y = 0.5; y < COURT_W; y += 0.5) { this.path([[0, y], [COURT_L, y]]); c.stroke(); }
+    c.fillStyle = 'rgba(8,10,18,0.42)';
+    for (const r of [[-12, COURT_L + 12, COURT_W, COURT_W + 6], [-12, 0, -0.01, COURT_W], [COURT_L, COURT_L + 12, -0.01, COURT_W]] as const) { this.path([[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]], 0, true); c.fill(); }
     // 球场外侧
     const out = (x0: number, y0b: number, x1: number, y1b: number) => { this.path([[x0, y0b], [x1, y0b], [x1, y1b], [x0, y1b]], 0, true); c.fill(); };
-    c.fillStyle = 'rgba(12,16,28,0.35)'; out(-8, -3, COURT_L + 8, 0); out(-8, COURT_W, COURT_L + 8, COURT_W + 3.2);
+    void out;
     // 油漆区
     const [pc, sc2] = g.sides[0].team.colors;
     c.fillStyle = pc; c.globalAlpha = 0.62;

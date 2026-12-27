@@ -34,7 +34,7 @@ export interface ScoutView { ovrLo: number; ovrHi: number; potLo: number; potHi:
 export function scoutView(s: GameSave, p: Player, userScoutLevel: number): ScoutView {
   if (s.flags.scoutAll) return { ovrLo: ovr(p), ovrHi: ovr(p), potLo: p.pot, potHi: p.pot, exact: true };
   const pts = p.prospect?.scoutPts ?? 0;
-  const sd = Math.max(1.5, 9.5 - userScoutLevel * 1.1 - pts * 1.2);
+  const sd = Math.max(1.5, 9.5 - userScoutLevel * 1.1 - pts * 1.2) * (p.prospect?.trial ? 0.65 : 1);
   const u = (hash(p.id + ':' + s.seed) % 10007) / 10007, v = (hash(s.seed + ':' + p.id) % 10009) / 10009;
   const z1 = (u - 0.5) * 2 * 1.2, z2 = (v - 0.5) * 2 * 1.2;
   const co = (p.prospect?.trial ? 1.0 : 1);

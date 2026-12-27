@@ -110,3 +110,17 @@ export function strategyOf(s: GameSave, t: Team): Team['strategy'] {
 export const FREE_ROSTER_SLOTS = (t: Team) => ROSTER_MAX - t.roster.length;
 export const MIN_CONTRACT = MIN_SALARY;
 export const CAP = SALARY_CAP;
+
+/** 开局配置：选择玩家球队、赛季长度等（可在预览联盟后调用）。 */
+export function configureNewGame(s: GameSave, o: { user: number; settings?: Partial<Settings>; name?: string }): void {
+  s.teams.forEach((t) => { t.user = false; });
+  s.user = o.user; s.teams[o.user].user = true;
+  s.settings = { ...s.settings, ...(o.settings ?? {}), assist: { ...s.settings.assist, ...(o.settings?.assist ?? {}) } };
+  if (o.name) s.name = o.name;
+  const games = SEASON_LENGTHS[s.settings.seasonLength];
+  s.sched = makeSchedule(s.teams, games);
+  s.tradeDeadlineDay = Math.floor(games * 0.65);
+  const order = s.teams.map((t) => ({ id: t.id, v: teamOvr(s, t) })).sort((a, b) => b.v - a.v);
+  const rank = order.findIndex((x) => x.id === o.user);
+  s.teams[o.user].owner.goal = rank < 5 ? 'title' : rank < 18 ? 'playoffs' : 'develop';
+}

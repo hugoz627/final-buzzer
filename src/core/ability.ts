@@ -36,11 +36,11 @@ export interface ShotCtx {
 
 export function shotBase(kind: ShotKind, r: Ratings): number {
   switch (kind) {
-    case 'three': return 0.232 + 0.0031 * r.thr;
+    case 'three': return 0.24 + 0.0031 * r.thr;
     case 'mid': return 0.325 + 0.0031 * r.mid;
-    case 'close': return 0.455 + 0.0036 * r.fin;
+    case 'close': return 0.47 + 0.0036 * r.fin;
     case 'dunk': return 0.68 + 0.0030 * r.fin;
-    case 'ft': return clamp(0.50 + 0.0050 * r.ft, 0.45, 0.97);
+    case 'ft': return clamp(0.52 + 0.0050 * r.ft, 0.45, 0.97);
   }
 }
 
@@ -80,21 +80,21 @@ export function blockProb(blkR: number, jmpR: number, hDiffCm: number, dist: num
 }
 /** 断球概率（贴身抢断一次尝试） */
 export function stealProb(stlR: number, iqR: number, handlerHnd: number, handlerIq: number): number {
-  return clamp(0.035 + 0.0028 * (stlR - handlerHnd) + 0.0010 * (iqR - handlerIq) + 0.0006 * stlR, 0.01, 0.26);
+  return clamp(0.03 + 0.0028 * (stlR - handlerHnd) + 0.0010 * (iqR - handlerIq) + 0.0006 * stlR, 0.01, 0.26);
 }
 /** 传球线上断球概率 */
 export function interceptProb(stlR: number, iqR: number, dist: number, passerPas: number, passerIq: number): number {
   if (dist > 1.5) return 0;
   const near = 1 - dist / 1.5;
-  return clamp((0.020 + 0.0016 * stlR + 0.0006 * iqR - 0.0010 * passerPas - 0.0005 * passerIq) * near * 0.4, 0, 0.3);
+  return clamp((0.020 + 0.0016 * stlR + 0.0006 * iqR - 0.0010 * passerPas - 0.0005 * passerIq) * near * 0.3, 0, 0.3);
 }
 /** 传球失误（无防守者介入时的手滑） */
 export function passErrorProb(pasR: number, iqR: number, dist: number, pressure: number): number {
-  return clamp(0.012 + dist * 0.0012 - 0.00008 * (pasR + iqR) + pressure * 0.025, 0.002, 0.2);
+  return clamp(0.009 + dist * 0.0010 - 0.00007 * (pasR + iqR) + pressure * 0.02, 0.002, 0.2);
 }
 /** 运球失误（每秒） */
 export function dribbleLoseProb(hndR: number, pressure: number): number {
-  return clamp(0.006 - 0.00005 * hndR + pressure * 0.018, 0.0003, 0.05);
+  return clamp(0.004 - 0.00004 * hndR + pressure * 0.013, 0.0003, 0.05);
 }
 /** 投篮犯规概率 */
 export function shootingFoulProb(kind: ShotKind, open: number, shooterIq: number, defIq: number): number {
@@ -111,3 +111,9 @@ export function reboundWeight(reb: number, jmp: number, height: number, dist: nu
 /** 每个身体能力对应的最高速度 m/s */
 export function sprintSpeed(spd: number): number { return 4.7 + 0.0335 * spd; }
 export function accelOf(spd: number, str: number): number { return 13 + 0.09 * spd + 0.02 * str; }
+
+/** AI 出手时机的标准差（蓄力条单位）。取值使 AI 的期望时机加成约为 0，避免 AI 因此占优或吃亏。 */
+export function aiTimingSigma(iq: number, difficulty: 'easy' | 'normal' | 'hard'): number {
+  const sk = (iq * 0.5 + 40) / 100;
+  return 0.15 * (1.3 - sk * 0.45) * (difficulty === 'hard' ? 0.9 : difficulty === 'easy' ? 1.12 : 1);
+}

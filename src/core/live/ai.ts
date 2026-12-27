@@ -1,6 +1,6 @@
 import { HOOP_Y, COURT_L } from '../constants';
 import { clamp } from '../rng';
-import { shotProb, type ShotKind } from '../ability';
+import { aiTimingSigma, shotProb, type ShotKind } from '../ability';
 import {
   attackDir, dist, hoopX, kindAt, noIntent, normalize, openness, other, spotXY, toFrame,
   type Intent, type LG, type LP,
@@ -264,7 +264,7 @@ function handler(g: LG, p: LP, it: Intent, dt: number) {
     p.ai.dec = (g.rules.difficulty === 'hard' ? 0.22 : 0.3) + g.rng.float(0, 0.14);
     const thr0 = 1.13 - 0.55 * Math.pow(clamp(elapsed / (g.rules.shotClock - 3), 0, 1), 1.35);
     const appetite = (p.p.tend.shoot - 0.5) * 0.3 + (isStar(side, p) ? 0.06 + (side.team.tactics.usageBias - 0.5) * 0.25 : -(side.team.tactics.usageBias - 0.5) * 0.12);
-    const must = g.sc < 3.2 && g.scOn;
+    const must = g.sc < 4.6 && g.scOn;
     const sv = shotValue(g, p, p.x, p.y, Math.hypot(p.vx, p.vy) > 2.5) + g.rng.normal(0, noise);
     // 传球候选
     let bestPass = -1, bpv = -9;
@@ -307,7 +307,7 @@ function isStar(side: { court: LP[] }, p: LP): boolean {
 
 function startShoot(g: LG, p: LP, it: Intent) {
   it.shoot = true;
-  const sigma = 0.105 * (1.3 - ((p.r.iq * 0.5 + 40) / 100) * 0.45) * (g.rules.difficulty === 'hard' ? 0.9 : g.rules.difficulty === 'easy' ? 1.12 : 1);
+  const sigma = aiTimingSigma(p.r.iq, g.rules.difficulty);
   it.releaseAt = clamp(0.9 + g.rng.normal(0, sigma), 0.25, 1.1);
 }
 
@@ -437,7 +437,7 @@ function defend(g: LG, p: LP, it: Intent, dt: number) {
   if (holder && isOnBall && dist(p, holder) < 1.6) { it.sprint = Math.hypot(holder.vx, holder.vy) > 3.5; }
   // 抢断尝试
   if (isOnBall && holder && dist(p, holder) < 1.35 && p.ai.stealT <= 0 && holder.act === 'none') {
-    p.ai.stealT = g.rng.float(1.4, 3.0) * (g.rules.difficulty === 'hard' ? 0.7 : g.rules.difficulty === 'easy' ? 1.6 : 1);
+    p.ai.stealT = g.rng.float(2.4, 4.8) * (g.rules.difficulty === 'hard' ? 0.7 : g.rules.difficulty === 'easy' ? 1.6 : 1);
     if (g.rng.chance(0.12 + p.r.stl / 400)) it.steal = true;
   }
   void dt;

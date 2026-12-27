@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "scan": "node scripts/scan-privacy.mjs",
-    "calibrate": "node --experimental-strip-types scripts/calibrate.ts"
+    "calibrate": "vite-node scripts/calibrate.ts"
   },
   "license": "MIT",
   "devDependencies": {

@@ -217,7 +217,7 @@ export function runAiOffseason(s: GameSave, rng: Rng, stage: 'start' | 'end') {
         const rank = ps.indexOf(p);
         const chance = clamp(0.25 + (rank < 3 ? 0.5 : rank < 8 ? 0.28 : 0) - (p.age > 33 ? 0.25 : 0) + (t.strategy === 'rebuild' && p.age > 29 ? -0.25 : 0), 0.05, 0.95);
         const ask = askFor(p);
-        if (rng.chance(chance) && (payroll(s, t) - p.contract.salary + ask <= TAX_LINE - 8000 || rank < 2)) {
+        if (rng.chance(chance) && payroll(s, t) - p.contract.salary + ask <= TAX_LINE - 6000) {
           p.contract = { salary: ask, years: p.age < 28 ? rng.int(2, 4) : rng.int(1, 2) };
         } else {
           t.roster = t.roster.filter((x) => x !== p.id); t.lineup = t.lineup.filter((x) => x !== p.id);
@@ -242,7 +242,7 @@ function fillTeam(s: GameSave, t: Team, rng: Rng) {
     aiSign(s, t, afford);
   }
   while (t.roster.length > ROSTER_MAX) { const w = worstPlayer(s, t)!; t.roster = t.roster.filter((x) => x !== w.id); w.tid = -1; w.contract = null; w.ask = askFor(w); }
-  t.lineup = autoLineup(t, s.players);
+  ensureBalance(s, t);
   void rng;
 }
 
@@ -271,6 +271,23 @@ export function autoFillUser(s: GameSave) {
     const p = Object.values(s.players).filter((x) => x.tid === -1).sort((a, b) => ovr(b) - ovr(a))[0];
     if (!p) break; p.ask = MIN_SALARY; aiSign(s, t, p, 1);
   }
-  t.lineup = autoLineup(t, s.players);
+  ensureBalance(s, t);
   void rng;
+}
+
+/** 保证阵容可组阵：至少 2 名后卫型（PG/SG）和 2 名大个子（PF/C）。 */
+export function ensureBalance(s: GameSave, t: Team) {
+  const need: [string[], string][] = [[['PG', 'SG'], '后卫'], [['PF', 'C'], '内线']];
+  for (const [poss] of need) {
+    for (let guard = 0; guard < 3; guard++) {
+      const have = rosterOf(s, t).filter((p) => poss.includes(p.pos)).length;
+      if (have >= 2) break;
+      const cand = Object.values(s.players).filter((p) => p.tid === -1 && poss.includes(p.pos)).sort((a, b) => ovr(b) - ovr(a))[0];
+      if (!cand) break;
+      if (t.roster.length >= ROSTER_MAX) { const w = rosterOf(s, t).filter((p) => !poss.includes(p.pos)).sort((a, b) => playerValue(a, 'middle') - playerValue(b, 'middle'))[0]; if (!w) break; t.roster = t.roster.filter((x) => x !== w.id); t.lineup = t.lineup.filter((x) => x !== w.id); w.tid = -1; w.contract = null; w.ask = askFor(w); }
+      cand.ask = Math.min(cand.ask ?? askFor(cand), payroll(s, t) + askFor(cand) > SALARY_CAP ? MIN_SALARY : askFor(cand));
+      aiSign(s, t, cand);
+    }
+  }
+  t.lineup = autoLineup(t, s.players);
 }
