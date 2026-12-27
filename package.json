@@ -1,0 +1,26 @@
+{
+  "name": "final-buzzer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "终场哨响：原创职业篮球经营 + 亲自上场竞技游戏",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "vite build --config vite.single.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "scan": "node scripts/scan-privacy.mjs",
+    "calibrate": "node --experimental-strip-types scripts/calibrate.ts"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^20.19.43",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^3.2.7"
+  }
+}
