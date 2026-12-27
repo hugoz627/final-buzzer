@@ -3,8 +3,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { COURT_L, COURT_W, HOOP_X_LEFT, HOOP_X_RIGHT, HOOP_Y } from '../../core/constants';
 import type { LiveGame } from '../../core/live/engine';
 import { attackDir, hoopX, type LP } from '../../core/live/model';
-import { buildRig, type Rig, type RigSpec } from './rig';
-import { applyPose, newPoseState, type PoseIn, type PoseMode, type PoseState } from './pose';
+import { buildAthlete, type Athlete, type AthleteAsset, type AthleteSpec } from './athlete';
+import { Motion, type PoseIn, type PoseMode, type PoseState } from './motion';
 import { FLOOR, makeFloorTexture } from './floortex';
 
 export type Quality = 'high' | 'medium' | 'low';
@@ -17,7 +17,7 @@ const hexNum = (s: string) => parseInt(s.slice(1), 16);
 const lum = (n: number) => { const c = new THREE.Color(n); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
 function colorDist(a: number, b: number) { const x = new THREE.Color(a), y = new THREE.Color(b); return Math.hypot(x.r - y.r, x.g - y.g, x.b - y.b); }
 
-interface PlayerView { rig: Rig; ps: PoseState; yaw: number; lastX: number; lastZ: number; ring: THREE.Mesh | null; init: boolean; vx: number; vz: number }
+interface PlayerView { rig: Athlete; mo: Motion; ps: PoseState; yaw: number; lastX: number; lastZ: number; ring: THREE.Mesh | null; init: boolean; vx: number; vz: number }
 
 export class Court3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -43,7 +43,7 @@ export class Court3D {
   private lastBallPos = new THREE.Vector3();
   private teamKey = '';
 
-  constructor(readonly canvas: HTMLCanvasElement, quality: Quality = 'medium') {
+  constructor(readonly canvas: HTMLCanvasElement, quality: Quality = 'medium', private readonly asset: AthleteAsset) {
     this.quality = quality;
     const gl = canvas.getContext('webgl2', { antialias: quality !== 'low', powerPreference: 'high-performance', alpha: false }) ?? canvas.getContext('webgl', { antialias: quality !== 'low', alpha: false });
     if (!gl) throw new Error('NO_WEBGL');
@@ -209,13 +209,15 @@ export class Court3D {
   private viewOf(p: LP): PlayerView {
     let v = this.players.get(p.id); if (v) return v;
     const hs = hash(p.id); const sc = this.sideColors[p.side];
-    const spec: RigSpec = {
-      height: p.h / 100, build: 0.94 + ((hs >>> 3) % 9) * 0.017 + (p.pos === 'C' ? 0.09 : p.pos === 'PF' ? 0.05 : p.pos === 'PG' ? -0.03 : 0),
-      skin: SKINS[hs % SKINS.length], jersey: sc[0], shorts: sc[1], trim: sc[2], shoe: [0xf2f2f2, 0x14161c, 0xff5a3c, 0x3cc4ff, 0xffd23c][(hs >>> 12) % 5], sock: sc[3],
-      hair: (hs >>> 5) % 5, hairColor: HAIRS[(hs >>> 17) % HAIRS.length], lefty: (hs >>> 9) % 7 === 0, number: p.num,
+    const build = p.pos === 'C' || p.pos === 'PF' ? 'big' : p.pos === 'PG' || p.pos === 'SG' ? 'guard' : 'wing';
+    const spec: AthleteSpec = {
+      height: p.h / 100, build, bulk: ((hs >>> 3) % 9) / 4 - 1,
+      skin: hs % 6, jersey: sc[0], shorts: sc[1], trim: sc[2], shoe: [0xf2f2f2, 0x14161c, 0xff5a3c, 0x3cc4ff, 0xffd23c][(hs >>> 12) % 5], sock: sc[3],
+      hair: [1, 1, 2, 2, 0, 3, 4, 1][(hs >>> 5) % 8], hairColor: HAIRS[(hs >>> 17) % HAIRS.length], lefty: (hs >>> 9) % 7 === 0, number: p.num,
     };
-    const rig = buildRig(spec); this.scene.add(rig.root);
-    v = { rig, ps: newPoseState(), yaw: p.side === 0 ? 0 : Math.PI, lastX: p.x, lastZ: p.y, ring: null, init: false, vx: 0, vz: 0 };
+    const rig = buildAthlete(this.asset, spec); this.scene.add(rig.root);
+    const mo = new Motion(rig);
+    v = { rig, mo, ps: mo.ps, yaw: p.side === 0 ? 0 : Math.PI, lastX: p.x, lastZ: p.y, ring: null, init: false, vx: 0, vz: 0 };
     this.players.set(p.id, v); return v;
   }
   private liftOf(p: LP): number {
@@ -281,17 +283,16 @@ export class Court3D {
       v.rig.root.position.set(p.x, this.liftOf(p), p.y); v.rig.root.rotation.set(0, v.yaw, 0); v.rig.root.updateMatrixWorld(true);
       const fx = Math.cos(-v.yaw), fz = Math.sin(-v.yaw);
       const vFwd = v.vx * fx + v.vz * fz, vSide = (v.vx * -fz + v.vz * fx);
-      const rimDir = new THREE.Vector3(1, 0, 0);
       const pin: PoseIn = {
         dt, mode, speed: sp, vFwd, vSide, dist: Math.hypot(p.x - (v.rig.root.userData.px ?? p.x), p.y - (v.rig.root.userData.pz ?? p.y)), sprint: p.intent.sprint, energy: p.energy,
         meter: g.ft && g.ft.shooter === p ? g.ft.meter : p.act === 'shoot' ? p.meter : p.anim.follow > 0 ? 1.1 : 0,
         finishK: p.act === 'finish' ? p.actT / Math.max(0.1, p.actDur) : 0, dunk: p.shotKind === 'dunk', follow: p.anim.follow, passK: 1 - p.anim.pass / 0.3, swipeK: 1 - p.anim.swipe / 0.3, land: p.anim.land / 0.25,
-        jumpK: 0, holder, time: t, callPass: p.ai.wantT > 0 || p.intent.callPass, stunned: p.stun > 0, handUp: defending && p.mark && Math.hypot(p.mark.x - p.x, p.mark.y - p.y) < 2.2 ? 1 : 0, rimDir,
+        jumpK: 0, holder, time: t, callPass: p.ai.wantT > 0 || p.intent.callPass, stunned: p.stun > 0, handUp: defending && p.mark && Math.hypot(p.mark.x - p.x, p.mark.y - p.y) < 2.2 ? 1 : 0,
       };
       v.rig.root.userData.px = p.x; v.rig.root.userData.pz = p.y;
       // 朝向球的头部转动
       const look = Math.atan2(b.x - p.x, b.y - p.y); void look;
-      applyPose(v.rig, v.ps, pin);
+      v.mo.update(pin);
     }
     for (const [id, v] of this.players) if (!seen.has(id)) v.rig.root.visible = false;
     // ---- 球 ----

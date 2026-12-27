@@ -1,5 +1,6 @@
 import { h, clear } from '../dom';
 import { Court3D, type Quality } from '../render3d/court3d';
+import { loadAthleteAsset, type AthleteAsset } from '../render3d/athlete';
 import { Hud, type Popup } from '../render3d/hud';
 import { WebInput } from '../../platform/web/input';
 import type { AudioSink } from '../../platform/types';
@@ -18,7 +19,19 @@ export interface PlayOpts {
 
 const fmtTime = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
 
+/** 先异步载入球员模型，再启动比赛画面。 */
 export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
+  clear(root);
+  root.appendChild(h('div', { class: 'screen' }, h('div', { class: 'center' }, h('p', { class: 'muted' }, '正在载入球场与球员…'))));
+  let inner: (() => void) | null = null; let gone = false;
+  loadAthleteAsset().then((asset) => { if (!gone) inner = mountPlayReady(root, o, asset); }).catch((e) => {
+    if (gone) return; clear(root);
+    root.appendChild(h('div', { class: 'screen' }, h('div', { class: 'center' }, h('h2', null, '无法载入球员模型'), h('p', { class: 'muted' }, String((e as Error).message)), h('button', { class: 'btn primary', onclick: () => o.onExit(false) }, '返回'))));
+  });
+  return () => { gone = true; inner?.(); };
+}
+
+function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): () => void {
   const g = o.g;
   clear(root);
   const wrap = h('div', { class: 'play-root' });
@@ -30,7 +43,7 @@ export function mountPlay(root: HTMLElement, o: PlayOpts): () => void {
   const hudCv = h('canvas', { class: 'play-canvas hud-canvas', style: { position: 'absolute', inset: '0', pointerEvents: 'none' } }) as HTMLCanvasElement;
   wrap.appendChild(hudCv);
   let rend: Court3D;
-  try { rend = new Court3D(canvas, o.quality ?? 'medium'); }
+  try { rend = new Court3D(canvas, o.quality ?? 'medium', asset); }
   catch (e) {
     clear(root);
     root.appendChild(h('div', { class: 'screen' }, h('div', { class: 'center' }, h('h2', null, '无法启动 3D 比赛画面'), h('p', { class: 'muted', style: { maxWidth: '480px', textAlign: 'center' } }, `你的浏览器或设备不支持 WebGL（${(e as Error).message}）。请更换最新版 Chrome / Safari / Edge，或在浏览器设置里开启「硬件加速」。经营与快速模拟仍然可用。`), h('button', { class: 'btn primary', onclick: () => o.onExit(false) }, '返回'))));
