@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "scan": "node scripts/scan-privacy.mjs",
     "calibrate": "vite-node scripts/calibrate.ts",
-    "crowd": "vite-node scripts/crowd.ts"
+    "crowd": "vite-node scripts/crowd.ts",
+    "longsim": "vite-node scripts/longsim.ts"
   },
   "license": "MIT",
   "devDependencies": {

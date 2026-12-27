@@ -83,7 +83,8 @@ export function progressAll(s: GameSave, rng: Rng) {
   for (const p of fa.slice(70)) delete s.players[p.id];
   // 每年补充一批无选秀权的新人（保证自由市场有人可签）
   const used = new Set(Object.values(s.players).map((q) => q.name));
-  for (let i = 0; i < 18; i++) {
+  const faLeft = Object.values(s.players).filter((q) => q.tid === -1).length;
+  for (let i = 0; i < Math.max(18, 48 - faLeft); i++) {
     const id = `p${s.nextId++}`;
     const q = genPlayer(rng, id, used, { ovr: Math.round(rng.normal(41, 3.5)), age: rng.int(20, 27) });
     q.tid = -1; q.ask = 1500; s.players[id] = q;

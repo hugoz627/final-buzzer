@@ -12,3 +12,4 @@ dist-single/
 shots/
 test-results/
 playwright-report/
+tmp/

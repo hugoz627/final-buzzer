@@ -1,6 +1,6 @@
 import { Rng, clamp } from './rng';
 import { MAX_SALARY, MIN_SALARY, ROSTER_MAX, ROSTER_MIN, SALARY_CAP, TAX_LINE } from './constants';
-import { ovr, salaryFor } from './player';
+import { genPlayer, ovr, salaryFor } from './player';
 import { autoLineup, payroll, rosterOf, strategyOf, teamName } from './league';
 import { winPct } from './finance';
 import type { GameSave, Pick, Player, Team } from './types';
@@ -195,10 +195,10 @@ export function aiDailyMoves(s: GameSave, rng: Rng) {
     if (t.roster.length < ROSTER_MIN || (injured >= 3 && t.roster.length < ROSTER_MAX)) {
       const pool = Object.values(s.players).filter((p) => p.tid === -1).sort((a, b) => ovr(b) - ovr(a));
       const p = pool.find((x) => (x.ask ?? askFor(x)) <= MIN_SALARY * 1.8 || payroll(s, t) + (x.ask ?? askFor(x)) <= SALARY_CAP);
-      if (p) { p.ask = Math.min(p.ask ?? askFor(p), MIN_SALARY * 2); aiSign(s, t, p, 1); }
+      const q = p ?? (t.roster.length < ROSTER_MIN ? spawnFreeAgent(s, rng) : null);
+      if (q) { q.ask = Math.min(q.ask ?? askFor(q), MIN_SALARY * 2); aiSign(s, t, q, 1); }
     }
   }
-  void rng;
 }
 
 /** 休赛期的 AI 逻辑：合同到期处理与阵容补充 */
@@ -233,11 +233,18 @@ export function runAiOffseason(s: GameSave, rng: Rng, stage: 'start' | 'end') {
   }
 }
 
+/** 自由球员池见底时临时造一名最低薪球员，保证任何球队都能补到最低人数。 */
+export function spawnFreeAgent(s: GameSave, rng: Rng): Player {
+  const used = new Set(Object.values(s.players).map((q) => q.name));
+  const id = `p${s.nextId++}`;
+  const q = genPlayer(rng, id, used, { ovr: Math.round(rng.normal(38, 3)), age: rng.int(21, 30) });
+  q.tid = -1; q.ask = MIN_SALARY; s.players[id] = q; return q;
+}
+
 function fillTeam(s: GameSave, t: Team, rng: Rng) {
   for (let guard = 0; guard < 8 && t.roster.length < ROSTER_MIN; guard++) {
     const pool = Object.values(s.players).filter((p) => p.tid === -1).sort((a, b) => ovr(b) - ovr(a));
-    const afford = pool.find((p) => payroll(s, t) + (p.ask ?? askFor(p)) <= SALARY_CAP) ?? pool[0];
-    if (!afford) break;
+    const afford = pool.find((p) => payroll(s, t) + (p.ask ?? askFor(p)) <= SALARY_CAP) ?? pool[0] ?? spawnFreeAgent(s, rng);
     if (payroll(s, t) + (afford.ask ?? askFor(afford)) > SALARY_CAP) afford.ask = MIN_SALARY;
     aiSign(s, t, afford);
   }
@@ -268,8 +275,8 @@ export function autoFillUser(s: GameSave) {
   const rng = new Rng(s.rng);
   while (t.roster.length > ROSTER_MAX) releasePlayer(s, worstPlayer(s, t)!.id);
   for (let i = 0; i < 15 && t.roster.length < ROSTER_MIN; i++) {
-    const p = Object.values(s.players).filter((x) => x.tid === -1).sort((a, b) => ovr(b) - ovr(a))[0];
-    if (!p) break; p.ask = MIN_SALARY; aiSign(s, t, p, 1);
+    const p = Object.values(s.players).filter((x) => x.tid === -1).sort((a, b) => ovr(b) - ovr(a))[0] ?? spawnFreeAgent(s, rng);
+    p.ask = MIN_SALARY; aiSign(s, t, p, 1);
   }
   ensureBalance(s, t);
   void rng;
