@@ -67,3 +67,20 @@ test('手机竖屏：经营界面可用，比赛提示横屏', async ({ page }, 
   await shot(page, 'phone-portrait-play');
   expect(errs).toEqual([]);
 });
+
+test('三分大赛：3D 画面里从头打到结束（25 球，总分 ≤30）', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', '小游戏只在桌面跑一遍');
+  test.setTimeout(420_000);
+  const errs = collectErrors(page);
+  await page.goto('/?q=low&px=0.2');
+  await page.getByRole('button', { name: /^小游戏/ }).click();
+  await page.getByRole('button', { name: '开始' }).click();
+  await page.waitForFunction(() => (window as unknown as { __mini?: { stage: () => unknown } }).__mini?.stage(), null, { timeout: 90_000 });
+  for (let i = 0; i < 25; i++) {
+    await page.evaluate(() => (window as unknown as { __mini: { shoot: (m: number) => void } }).__mini.shoot(0.9));
+    await page.waitForFunction(() => { const m = (window as unknown as { __mini: { busy: () => boolean; advance: (d: number) => void } }).__mini; if (m.busy()) { for (let k = 0; k < 10; k++) m.advance(0.05); } return !m.busy(); }, null, { timeout: 60_000, polling: 100 });
+  }
+  const res = await page.evaluate(() => { const m = (window as unknown as { __mini: { state: () => { made: number; att: number; ended: boolean }; contest: () => { score: number; done: boolean } } }).__mini; return { s: m.state(), c: m.contest() }; });
+  expect(res.s.att).toBe(25); expect(res.c.done).toBe(true); expect(res.c.score).toBeGreaterThan(0); expect(res.c.score).toBeLessThanOrEqual(30);
+  expect(errs).toEqual([]);
+});
