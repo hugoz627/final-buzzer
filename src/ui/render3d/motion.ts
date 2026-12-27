@@ -150,7 +150,13 @@ export class Motion {
     const dAct = a.actions[dom]; const phase = (dAct.time / dAct.getClip().duration) % 1;
     for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (n !== dom && ps.w[n] > 0.001) { const act = a.actions[n]; act.time = phase * act.getClip().duration; }
     a.mixer.update(dt);
-    a.model.position.y = lift * S;
+    void lift;
+    // 地面修正：任何动作里最低的那只脚都不能陷进地里（只往上抬，不往下压，腾空时保持原样）
+    a.model.position.y = 0; this.root.updateMatrixWorld(true);
+    const ay = Math.min(a.bones.foot_l.getWorldPosition(new THREE.Vector3()).y, a.bones.foot_r.getWorldPosition(new THREE.Vector3()).y) - this.root.position.y;
+    const need = Math.max(0, ANKLE_H * S - ay);
+    this.groundLift = need > this.groundLift ? need : damp(this.groundLift, need, 30, dt);
+    a.model.position.y = this.groundLift;
     this.root.updateMatrixWorld(true);
     this.applyMode(p, dt);
   }
@@ -178,7 +184,8 @@ export class Motion {
     switch (p.mode) {
       case 'idle': case 'run': {
         lean = 0.02 + 0.12 * A;
-        if (p.callPass || p.handUp > 0) { ikH[domI] = true; handT[domI].set(sh[domI].x + 0.1 * H, sh[domI].y + 0.3 * H, ZOF(domI) * 0.17 * H); hYaw[domI] = zs * 0.3; hRoll[domI] = zs * 1.2; curl[domI] = 0.05; }
+        // 要球手势：手臂向前侧伸出，手在肩高、掌心朝传球人，不是把手直直举过头
+        if (p.callPass || p.handUp > 0) { ikH[domI] = true; handT[domI].set(sh[domI].x + 0.2 * H, sh[domI].y - 0.02 * H, ZOF(domI) * 0.2 * H); hYaw[domI] = zs * Math.PI / 2; hRoll[domI] = zs * 0.9; hPitch[domI] = 0.5; curl[domI] = 0.1; }
         break;
       }
       case 'dribble': {
@@ -330,6 +337,7 @@ export class Motion {
       this.root.updateMatrixWorld(true);
     }
 
+    if (ps.ik < 0.05) this.footLock(dt, clipQ);
     // ---- 手臂 ----
     for (let i = 0; i < 2; i++) {
       const side = SIDE_OF(i);
@@ -345,5 +353,25 @@ export class Motion {
     this.root.updateMatrixWorld(true);
     if (ballT) ps.ball.copy(ballT);
   }
+  /** 着地脚锁定：脚在地面上时把它钉在世界坐标里，用腿 IK 抵消动作与实际移动速度的细小差别，脚就不会打滑。 */
+  private footLock(dt: number, clipQ: Map<string, THREE.Quaternion>) {
+    const { a, S } = this; const B = a.bones; const v = new THREE.Vector3();
+    for (let i = 0; i < 2; i++) {
+      const side = SIDE_OF(i); const L = this.lock[i];
+      B['foot_' + side].getWorldPosition(v); const h = v.y - this.root.position.y - ANKLE_H * S; (L as { h?: number }).h = h;
+      if (!L.on && h < 0.02 * S) { L.on = true; L.x = v.x; L.z = v.z; }
+      else if (L.on && h > 0.05 * S) L.on = false;
+      L.w = damp(L.w, L.on ? 1 : 0, L.on ? 40 : 14, dt);
+      if (L.w < 0.02) continue;
+      const tgt = this.root.worldToLocal(new THREE.Vector3(L.x, v.y, L.z));
+      this.twoBone(B['thigh_' + side], B['calf_' + side], B['foot_' + side], tgt, new THREE.Vector3(1, 0, ZOF(i) * 0.25));
+      for (const n of ['thigh_', 'calf_']) { const b = B[n + side]; const t = b.quaternion.clone(); b.quaternion.copy(clipQ.get(n + side)!).slerp(t, L.w); }
+      // 脚掌保持动作原本的朝向
+      B['foot_' + side].quaternion.copy(clipQ.get('foot_' + side)!);
+      B['thigh_' + side].updateMatrixWorld(true);
+    }
+  }
   private handW = [0, 0];
+  private groundLift = 0;
+  private lock = [{ on: false, x: 0, z: 0, w: 0 }, { on: false, x: 0, z: 0, w: 0 }];
 }

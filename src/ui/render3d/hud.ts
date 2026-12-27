@@ -30,7 +30,7 @@ export class Hud {
     // 名牌：只给受控球员和持球人，互相错开不遮挡
     const used: { x: number; y: number; w: number }[] = [];
     for (const side of g.sides) for (const p of side.court) {
-      if (!o.ctlIds.has(p.id) && g.ball.holder !== p) continue; if (!court.projectPlayer(p, 0, pt)) continue;
+      if (!o.ctlIds.has(p.id) && g.ball.holder !== p) continue; if (!court.projectPlayer(p, court.liftOf(p), pt)) continue;
       let ty = pt[1] + 16; const tw = 150; for (let k = 0; k < 4; k++) { const hit = used.find((u) => Math.abs(u.x - pt[0]) < (u.w + tw) / 2 && Math.abs(u.y - ty) < 24); if (!hit) break; ty = hit.y + 25; }
       used.push({ x: pt[0], y: ty, w: tw }); this.tag(p, pt[0], ty, side.team.colors[0]);
     }

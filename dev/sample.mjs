@@ -49,6 +49,13 @@ try {
       if (hit && want.includes(hit) && !got.has(hit)) { got.add(hit); await p.evaluate(() => window.__fb.frame(0.0001, true)); await p.screenshot({ path: `${out}/${tag}-${hit}.png`, timeout: 240000 }); console.log('shot', hit, i); }
     }
     console.log('got', [...got]);
+  } else if (mode === 'timed') {
+    // 同一种子、同一比赛时刻（固定步数）、同一画面：用来对比改动前后
+    const p = await open(); let at = 0;
+    for (const t of (process.env.STEPS ?? '900,1800,2700,3600').split(',').map(Number)) {
+      await p.evaluate((n) => { for (let i = 0; i < n; i++) { window.__botStep(1 / 60); window.__fb.frame(1 / 60, false); } }, t - at); at = t;
+      await p.evaluate(() => window.__fb.frame(0.0001, true)); await p.screenshot({ path: `${out}/${tag}-t${String(t).padStart(5, '0')}.png`, timeout: 240000 }); console.log('shot', t);
+    }
   } else if (mode === 'closeup') {
     const p = await open();
     let done = false;

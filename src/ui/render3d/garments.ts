@@ -71,6 +71,34 @@ export function carve(src: THREE.BufferGeometry, bones: THREE.Bone[], domain: (v
   return g;
 }
 
+/** 把三角形各边取中点一分为四：衣物裁切边缘更细、法线外扩更平滑（只用于裁衣服，不用于显示的身体）。 */
+export function subdivide(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const idx = src.index!; const attrs = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'] as const;
+  const A = attrs.map((n) => src.attributes[n]); const cnt = src.attributes.position.count;
+  const extra: number[][] = attrs.map(() => []); const mid = new Map<string, number>(); let n = cnt; const tri: number[] = [];
+  const midpoint = (a: number, b: number) => {
+    const key = a < b ? `${a}_${b}` : `${b}_${a}`; let m = mid.get(key); if (m !== undefined) return m;
+    m = n++; mid.set(key, m);
+    attrs.forEach((name, k) => {
+      const at = A[k]; const sz = at.itemSize;
+      if (name === 'skinIndex' || name === 'skinWeight') { for (let c = 0; c < sz; c++) extra[k].push(at.getComponent(a, c)); }   // 蒙皮取一端顶点，保证索引与权重配套
+      else for (let c = 0; c < sz; c++) extra[k].push((at.getComponent(a, c) + at.getComponent(b, c)) / 2);
+    });
+    return m;
+  };
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2); const ab = midpoint(a, b), bc = midpoint(b, c), ca = midpoint(c, a);
+    tri.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+  }
+  const g = new THREE.BufferGeometry();
+  attrs.forEach((name, k) => {
+    const at = A[k]; const sz = at.itemSize; const Arr = at.array.constructor as new (n: number) => ArrayLike<number> & { set(a: ArrayLike<number>, o: number): void };
+    const out = new Arr(n * sz); out.set(at.array as unknown as ArrayLike<number>, 0); out.set(extra[k], cnt * sz);
+    g.setAttribute(name, new THREE.BufferAttribute(out as unknown as ArrayLike<number> as Float32Array, sz));
+  });
+  g.setIndex(tri); return g;
+}
+
 export interface Piece { main: THREE.BufferGeometry; trim: THREE.BufferGeometry | null; covers: (v: VInfo) => boolean }
 
 /** 躯干宽度表：每 2 厘米一档的半宽与前后范围，用来把球衣做成从胸口直垂下来的宽松背心。 */
@@ -200,9 +228,9 @@ export function shoeGeometry(bones: THREE.Bone[], side: 'l' | 'r', c: { upper: T
   };
   const zOf = (t: number) => Z0 + (Z1 - Z0) * t;
   // 鞋底：厚，略宽，前掌翘起
-  loft((t) => ({ z: zOf(t), xc: 0.131, hw: hwOf(t) + 0.008, yb: -0.026 + spring(t), yt: 0.012 + spring(t) }), 0, 1, NS, () => c.sole, 4);
+  loft((t) => ({ z: zOf(t), xc: 0.131, hw: hwOf(t) + 0.005, yb: -0.026 + spring(t), yt: 0.010 + spring(t) }), 0, 1, NS, () => c.sole, 4);
   // 鞋帮：高帮；脚跟部位用点缀色
-  loft((t) => ({ z: zOf(t), xc: 0.131, hw: hwOf(t), yb: 0.004 + spring(t), yt: Math.max(upperTop(t), 0.05 + spring(t)) }), 0, 1, NS, (t, up) => (t < 0.2 && up < 0.8 ? c.accent : t > 0.93 ? c.accent : c.upper));
+  loft((t) => ({ z: zOf(t), xc: 0.131, hw: hwOf(t), yb: 0.004 + spring(t), yt: Math.max(upperTop(t), 0.05 + spring(t)) }), 0, 1, NS, (t, up) => (t < 0.10 && up > 0.45 && up < 0.8 ? c.accent : c.upper));
   // 鞋舌：从鞋口前缘立起，用点缀色
   loft((t) => ({ z: zOf(t), xc: 0.131, hw: 0.021, yb: upperTop(t) - 0.012, yt: upperTop(t) + 0.022 }), 0.30, 0.50, 6, () => c.accent, 2.6);
   const g = new THREE.BufferGeometry();
@@ -229,7 +257,7 @@ export function hideCovered(src: THREE.BufferGeometry, bones: THREE.Bone[], cove
 }
 
 /** 号码贴花：取球衣前胸/后背的三角形，平面投影 UV。 */
-export function numberDecal(jersey: THREE.BufferGeometry, front: boolean): THREE.BufferGeometry {
+export function numberDecal(jersey: THREE.BufferGeometry, front: boolean, bones: THREE.Bone[]): THREE.BufferGeometry {
   const pos = jersey.attributes.position, idx = jersey.index!;
   const keep: number[] = [];
   for (let t = 0; t < idx.count; t += 3) {
@@ -240,5 +268,8 @@ export function numberDecal(jersey: THREE.BufferGeometry, front: boolean): THREE
   const g = jersey.clone(); g.setIndex(keep);
   const P = g.attributes.position, UV = g.attributes.uv;
   for (let i = 0; i < P.count; i++) UV.setXY(i, 0.5 + (front ? 1 : -1) * P.getX(i) / 0.30, (P.getY(i) - 1.08) / 0.36);
+  // 号码刚性绑在胸椎上：背心随呼吸/摆臂变形时，号码不被拉歪
+  const sp = idxOf(bones, 'spine_02'); const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+  for (let i = 0; i < SI.count; i++) { SI.setXYZW(i, sp, 0, 0, 0); SW.setXYZW(i, 1, 0, 0, 0); }
   return g;
 }

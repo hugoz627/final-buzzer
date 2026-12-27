@@ -89,7 +89,7 @@ function shotValue(g: LG, shooter: LP, x: number, y: number, moving = false): nu
   const pts = kind === 'three' ? 3 : 2;
   const tac = g.sides[shooter.side].team.tactics;
   let v = p * pts + (kind === 'close' ? 0.04 : kind === 'mid' ? 0.04 : 0.02);
-  if (kind === 'three') v *= 0.9 + 0.2 * tac.threeRate + (tac.offense === 'perimeter' ? 0.05 : 0) + (shooter.p.tend.three - 0.4) * 0.12;
+  if (kind === 'three') v *= 0.985 * (0.9 + 0.2 * tac.threeRate + (tac.offense === 'perimeter' ? 0.05 : 0) + (shooter.p.tend.three - 0.4) * 0.12);
   if (kind === 'close') v *= tac.offense === 'inside' ? 1.06 : 1;
   return v;
 }
@@ -168,7 +168,23 @@ export function aiIntent(g: LG, p: LP, dt: number): Intent {
     if (ball.holder === p) handler(g, p, it, dt);
     else offBall(g, p, it);
   } else defend(g, p, it, dt);
+  keepApart(g, p, it);
   return it;
+}
+
+/** 彼此保持间距：对近处的队友和"不是自己盯的/盯自己的"对手产生轻微排斥，避免叠在一起。 */
+function keepApart(g: LG, p: LP, it: Intent) {
+  let px = 0, py = 0;
+  for (const sd of g.sides) for (const q of sd.court) {
+    if (q === p || q === p.mark || q.mark === p) continue;
+    const dx = p.x - q.x, dy = p.y - q.y; const d = Math.hypot(dx, dy);
+    if (d >= 1.8) continue;
+    const w = (1.8 - d) / 1.8 * (q === g.ball.holder ? 0.5 : 1); const k = d > 0.01 ? 1 / d : 0;
+    px += (k ? dx * k : 1) * w; py += (k ? dy * k : 0) * w;
+  }
+  if (!px && !py) return;
+  it.mx += px * 0.7; it.my += py * 0.7;
+  const m = Math.hypot(it.mx, it.my); if (m > 1) { it.mx /= m; it.my /= m; }
 }
 
 function reboundBehavior(g: LG, p: LP, it: Intent) {
@@ -177,12 +193,15 @@ function reboundBehavior(g: LG, p: LP, it: Intent) {
   const tx = b.reb ? b.reb.x : b.shot ? b.shot.tx : b.x, ty = b.reb ? b.reb.y : b.shot ? b.shot.ty : b.y;
   const mine = p.side === shotSide;
   const d = Math.hypot(tx - p.x, ty - p.y);
+  // 抢板名额：每队只有"离篮板落点最近 + 篮板能力好"的几个人去，进攻方 2 人，防守方 3 人（含卡位）
+  const key = (q: LP) => Math.hypot(tx - q.x, ty - q.y) - (isBig(q) ? 1.6 : 0) - (q.r.reb + q.h * 0.3 - 90) * 0.04;
+  const rank = g.sides[p.side].court.slice().sort((x, y) => key(x) - key(y)).indexOf(p);
   if (!mine) { // 防守方：卡位 + 抢板
-    if (d < 9) { moveTo(it, p, tx, ty, 2.5, 0.3); it.jump = b.reb ? d < 2.2 && b.reb.t < 0.35 : false; }
+    if (rank < 3 && d < 9) { moveTo(it, p, tx, ty, 2.5, 0.3); it.jump = b.reb ? d < 2.2 && b.reb.t < 0.35 : false; }
     else defendLoose(p, it);
   } else {
     const crash = (p.r.reb + p.h * 0.3) > 90 || isBig(p);
-    if (crash && d < 8 && g.rng.chance(0.99)) { moveTo(it, p, tx, ty, 2.5, 0.3); it.jump = b.reb ? d < 2.2 && b.reb.t < 0.35 : false; }
+    if (rank < 2 && crash && d < 8) { moveTo(it, p, tx, ty, 2.5, 0.3); it.jump = b.reb ? d < 2.2 && b.reb.t < 0.35 : false; }
     else retreat(g, p, it);
   }
 }
@@ -208,7 +227,7 @@ function offBall(g: LG, p: LP, it: Intent) {
   if (p.ai.cutT > 0) { u = 1.7; v = (p.y < HOOP_Y ? -1 : 1) * 0.6; }
   const pt = spotXY(g, p.side, u, v);
   // 防止堆在持球人身旁
-  if (holder && dist(holder, pt) < 2.2) { const [nx, ny] = normalize(pt.x - holder.x, pt.y - holder.y); pt.x = holder.x + nx * 2.4; pt.y = holder.y + ny * 2.4; }
+  if (holder && dist(holder, pt) < 3.3) { const [nx, ny] = normalize(pt.x - holder.x, pt.y - holder.y); pt.x = holder.x + nx * 3.5; pt.y = holder.y + ny * 3.5; }
   moveTo(it, p, clamp(pt.x, 0.8, COURT_L - 0.8), clamp(pt.y, 0.8, 14.2), 3.2, 0.6);
   // 无球空位：要球
   const o = openness(g, p, p.x, p.y);
@@ -402,7 +421,8 @@ function defend(g: LG, p: LP, it: Intent, dt: number) {
     tx = mp.x + nx * gap + ox; ty = mp.y + ny * gap + oy;
     // 协防
     if (holder && !isOnBall) {
-      const help = clamp((8.5 - ballRim) / 8.5, 0, 1) * clamp((p.r.iq + 30) / 130, 0.3, 1) * (style === 'press' ? 0.1 : 1);
+      const helpers = g.sides[p.side].court.filter((x) => x !== holder.mark).sort((a, b) => dist(a, holder) - dist(b, holder)).slice(0, ballRim < 5.5 ? 2 : 1);
+      const help = clamp((8.5 - ballRim) / 8.5, 0, 1) * clamp((p.r.iq + 30) / 130, 0.3, 1) * (style === 'press' ? 0.1 : 1) * (helpers.includes(p) ? 1 : 0.15);
       const weak = dist(p, holder) > 5 ? 0.55 : 0.3;
       const pt = spotXY(g, off, 2.7, clamp((m.y - HOOP_Y) * 0.35, -2, 2));
       if (ballRim < 8.5) { tx += (pt.x - tx) * help * weak * 1.15; ty += (pt.y - ty) * help * weak * 1.15; }

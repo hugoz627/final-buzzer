@@ -111,3 +111,8 @@ win.slide2 = (speed: number, secs = 3, tol = 0.025) => {
   const g: number[] = []; for (let k = 0; k < 2; k++) { const lo = Math.min(...rec[k].map((r) => r.y)); for (let i = 1; i < rec[k].length; i++) if (rec[k][i].y < lo + tol && rec[k][i - 1].y < lo + tol) g.push(Math.hypot(rec[k][i].x - rec[k][i - 1].x, rec[k][i].z - rec[k][i - 1].z) / dt); }
   g.sort((p, q) => p - q); return { speed, n: g.length, med: +(g[Math.floor(g.length / 2)] ?? -1).toFixed(2), p90: +(g[Math.floor(g.length * 0.9)] ?? -1).toFixed(2) };
 };
+win.trace = (speed: number) => {
+  const a = list[0], m = motions[0] as unknown as { lock: { on: boolean; w: number }[]; groundLift: number }; const dt = 1 / 60; a.root.position.set(0, 0, 0); const v = new THREE.Vector3(); const out: string[] = []; let px = 0;
+  for (let i = 0; i < 150; i++) { a.root.position.x += speed * dt; motions[0].update({ ...basePin(), mode: 'run', speed, vFwd: speed, dist: speed * dt, dt }); a.bones.foot_l.getWorldPosition(v); if (i > 90 && i < 130) out.push(`${i} y=${(v.y - a.dims.scale * 0.106).toFixed(3)} vx=${((v.x - px) / dt).toFixed(2)} h=${((m.lock[1] as unknown as { h: number }).h ?? 0).toFixed(3)} on=${m.lock[1].on ? 1 : 0} w=${m.lock[1].w.toFixed(2)} lift=${m.groundLift.toFixed(3)}`); px = v.x; }
+  return out.join('\n');
+};

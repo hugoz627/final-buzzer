@@ -245,7 +245,7 @@ export class Court3D {
     v = { rig, mo, ps: mo.ps, yaw: p.side === 0 ? 0 : Math.PI, lastX: p.x, lastZ: p.y, ring: null, init: false, vx: 0, vz: 0 };
     this.players.set(p.id, v); return v;
   }
-  private liftOf(p: LP): number {
+  liftOf(p: LP): number {
     if (p.act === 'finish') { const u = Math.min(1, p.actT / Math.max(0.1, p.actDur)); return Math.max(0, Math.sin(Math.PI * Math.max(0, (u - 0.28) / 0.72))) * (p.shotKind === 'dunk' ? 0.95 : 0.62); }
     if (p.act === 'shoot') return p.meter > 0.78 ? Math.min(1, (p.meter - 0.78) / 0.2) * 0.3 : 0;
     if (p.jumpT > 0) return Math.sin((1 - p.jumpT / 0.52) * Math.PI) * 0.55;
@@ -259,7 +259,7 @@ export class Court3D {
     const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
     const cap = this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1;
     this.renderer.setPixelRatio(Math.min(dpr, cap) * Court3D.pxScale); this.renderer.setSize(cssW, cssH, false);
-    this.camera.aspect = cssW / cssH; this.camera.updateProjectionMatrix();
+    this.camera.aspect = cssW / cssH; this.camera.updateProjectionMatrix(); this.applyViewShift();
   }
   burst(x: number, y: number, z: number, col: string, n = 16, speed = 3) {
     const c = new THREE.Color(col);
@@ -273,6 +273,8 @@ export class Court3D {
   project(x: number, y: number, z: number, out: [number, number]): boolean {
     const v = new THREE.Vector3(x, z, y).project(this.camera); out[0] = (v.x * 0.5 + 0.5) * this.w; out[1] = (-v.y * 0.5 + 0.5) * this.h; return v.z < 1;
   }
+  /** 画面整体下移一点，让球馆广告屏落在比分牌下面，不被比分牌盖住。 */
+  private applyViewShift() { const w = this.w, h = this.h; this.camera.setViewOffset(w, h, 0, -h * (h < 480 ? 0.085 : 0.065), w, h); }
   setQuality(q: Quality) { this.quality = q; }
 
   draw(g: LiveGame, o: Draw3D, render = true) {
@@ -365,7 +367,7 @@ export class Court3D {
     let cx = 0, n = 0; for (const s of g.sides) for (const p of s.court) { cx += p.x; n++; } cx /= Math.max(1, n);
     const small = this.h < 480; const target = small ? fx * 0.85 + cx * 0.15 : fx * 0.7 + cx * 0.3;
     const aspect = this.camera.aspect; const fov = aspect < 1.3 ? 34 : aspect > 2 ? 30 : 31;
-    this.camera.fov = fov; this.camera.updateProjectionMatrix();
+    this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.applyViewShift();
     let lo = 1e9, hi = -1e9; const bx0 = hold ? hold.x : b.x; for (const s of g.sides) for (const p of s.court) { if (Math.abs(p.x - bx0) < 10) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); } }
     const spread = hi > lo ? hi - lo : 8; const wantW = small ? Math.max(8, Math.min(12.5, spread * 0.6 + 2.5)) : Math.max(11, Math.min(17, spread + 4)); this.zoomW += (wantW - this.zoomW) * (1 - Math.exp(-2 * dt));
     const halfW = this.zoomW / 2; const hf = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect) / 2;

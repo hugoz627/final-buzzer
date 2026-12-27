@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import glbUrl from './assets/athlete.glb?url';
-import { carve as _carve, coversFoot, hideCovered, jerseyPiece, numberDecal, shoeGeometry, shortsPiece, socksPiece, torsoTable, type Piece } from './garments';
+import { carve as _carve, coversFoot, hideCovered, jerseyPiece, numberDecal, shoeGeometry, shortsPiece, socksPiece, subdivide, torsoTable, type Piece } from './garments';
 void _carve;
 
 /**
@@ -67,8 +67,9 @@ const garmentCache = new WeakMap<AthleteAsset, GarmentSet>();
 function garmentSet(asset: AthleteAsset, body: THREE.SkinnedMesh, bones: THREE.Bone[]): GarmentSet {
   let g = garmentCache.get(asset); if (g) return g;
   const bg = body.geometry; const tt = torsoTable(bg, bones);
-  const jersey = jerseyPiece(bg, bones, tt), shorts = shortsPiece(bg, bones), socks = socksPiece(bg, bones);
-  g = { jersey, shorts, socks, bodyGeo: hideCovered(bg, bones, [jersey.covers, shorts.covers, socks.covers, coversFoot]), numF: numberDecal(jersey.main, true), numB: numberDecal(jersey.main, false) };
+  const fine = subdivide(bg);                      // 裁衣服用细分过的网格，边缘更平滑
+  const jersey = jerseyPiece(fine, bones, tt), shorts = shortsPiece(fine, bones), socks = socksPiece(fine, bones);
+  g = { jersey, shorts, socks, bodyGeo: hideCovered(bg, bones, [jersey.covers, shorts.covers, socks.covers, coversFoot]), numF: numberDecal(jersey.main, true, bones), numB: numberDecal(jersey.main, false, bones) };
   garmentCache.set(asset, g); return g;
 }
 
@@ -152,7 +153,7 @@ export function buildAthlete(asset: AthleteAsset, spec: AthleteSpec): Athlete {
   mk(gs.shorts.main, fabric(spec.shorts), 'shorts'); if (gs.shorts.trim) mk(gs.shorts.trim, fabric(spec.trim), 'shortsTrim');
   mk(gs.socks.main, fabric(spec.sock, 0.9), 'socks'); if (gs.socks.trim) mk(gs.socks.trim, fabric(spec.trim, 0.9), 'socksTrim');
   const shoeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, envMapIntensity: 0.6 });
-  const shoeCols = { upper: new THREE.Color(spec.shoe), sole: new THREE.Color(0xf2f2f2), accent: new THREE.Color(spec.trim) };
+  const shoeCols = { upper: new THREE.Color(spec.shoe), sole: new THREE.Color(0xe6e6e6), accent: new THREE.Color(spec.trim) };
   for (const sd of ['l', 'r'] as const) mk(shoeGeometry(sbones, sd, shoeCols), shoeMat, 'shoe_' + sd);
   const jl = lum(spec.jersey), tl = lum(spec.trim);
   const numFg = Math.abs(jl - tl) > 0.25 ? '#' + new THREE.Color(spec.trim).getHexString() : jl > 0.5 ? '#14161c' : '#ffffff';
