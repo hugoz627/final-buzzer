@@ -140,13 +140,22 @@ export function jerseyPiece(src: THREE.BufferGeometry, bones: THREE.Bone[], tt: 
   const inner = (v: VInfo) => Math.min(dNeck(v) - BAND, dArm(v) - BAND, dHem(v), dTop(v));
   const Wr = Math.min(tt.w(1.32) * 0.99, 0.185);
   const Dr = (tt.zf(1.32) - tt.zb(1.32)) / 2, zc = (tt.zf(1.32) + tt.zb(1.32)) / 2;
-  const shape = (v: VInfo, p: THREE.Vector3) => {
+  const shapeBody = (v: VInfo, p: THREE.Vector3) => {
     const y = v.y; const chest = sstep(1.42, 1.30, y);                // 胸口以上贴身，往下从胸口直垂
     const taper = 0.78 + 0.22 * sstep(1.0, 1.3, y);                   // 往下略收，下摆塞进裤腰
     const wd = Wr * taper, dd = Dr * taper;
     const fx = 1 + (clamp(wd / Math.max(0.05, tt.w(y)), 1, 1.3) - 1) * chest, fz = 1 + (clamp(dd / Math.max(0.04, (tt.zf(y) - tt.zb(y)) / 2), 1, 1.3) - 1) * chest;
     p.x *= fx; p.z = zc + (p.z - zc) * fz;
-    const out = 0.010 + 0.006 * chest; p.x += v.n.x * out; p.z += v.n.z * out;
+    return 0.010 + 0.006 * chest;
+  };
+  const shape = (v: VInfo, p: THREE.Vector3) => { const out = shapeBody(v, p); p.x += v.n.x * out; p.z += v.n.z * out; };
+  // 滚边：先套用和衣身完全一样的变形（边界顶点位置对齐），再整体多外扩 2~3 毫米，
+  // 并在贴近接缝（inner→0，即将过渡回衣身）的一小段向内折一点，盖住衣身的裁切边，不漏缝。
+  const shapeTrim = (v: VInfo, p: THREE.Vector3) => {
+    const out = shapeBody(v, p);
+    const seamT = sstep(0, BAND * 0.6, -inner(v));         // 0=贴近接缝 1=远离接缝（靠近滚边自由边）
+    const extra = 0.0028 * seamT - 0.0016 * (1 - seamT);   // 自由边外扩~2.8mm，接缝处反而向内折进一点点
+    p.x += v.n.x * (out + extra); p.z += v.n.z * (out + extra);
   };
   const legIdx = new Set(bones.map((b, i) => (/^(thigh_|calf_|foot_)/.test(b.name) ? i : -1)).filter((i) => i >= 0));
   const pel = idxOf(bones, 'pelvis');
@@ -154,7 +163,10 @@ export function jerseyPiece(src: THREE.BufferGeometry, bones: THREE.Bone[], tt: 
   const reskin = (_v: VInfo, r: { si: number[]; sw: number[] }) => { for (let k = 0; k < 4; k++) { if (legIdx.has(r.si[k])) r.si[k] = pel; const m = armMap.get(r.si[k]); if (m !== undefined) r.si[k] = m; } };
   return {
     main: carve(src, bones, TORSO_DOM, [inner], shape, reskin),
-    trim: carve(src, bones, TORSO_DOM, [body, (v) => -inner(v)], shape, reskin),
+    // 接缝边（inner==0）要和 main 完全共用同一批顶点/权重：把它放在第一刀上，在原始三角形上直接求根，
+    // 不先被 body 这一刀切过——不然滚边很窄时（armholeX 的 BAND 比网格边长还小）两刀会在同一个三角形里
+    // 交叉切，各自二分出来的接缝点和权重就对不上，抬手臂一拉就裂出缝隙。
+    trim: carve(src, bones, TORSO_DOM, [(v) => -inner(v), body], shapeTrim, reskin),
     covers: (v) => TORSO_DOM(v) && body(v) > 0.006,
   };
 }

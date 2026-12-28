@@ -38,7 +38,8 @@ export class HeroStage {
     const [m1, m2] = mates.map((m) => this.g.sides[0].court.find((l) => l.id === m.id)!);
     this.star = star; this.starHeight = star.h / 100; this.holdSet = new Set([star.id]);
     const cx = COURT_L * 0.47, cy = HOOP_Y;
-    star.x = cx; star.y = cy; star.face = -Math.PI * 0.75; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
+    // 面朝镜头、身体偏向对阵面板一侧（screen-right）转约 25 度，不是纯侧脸
+    star.x = cx; star.y = cy; star.face = Math.PI + (25 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
     this.g.ball.holder = star; this.g.ball.mode = 'held';
     // 队友摆在球星「身后」——镜头现在沿长边（x 方向）后退取景，所以纵深是 x，不是 y
     if (m1) { m1.x = cx + 7.6; m1.y = cy - 1.3; m1.face = Math.PI; }
@@ -47,20 +48,49 @@ export class HeroStage {
     this.buildHeroLights(cx, cy, spec.colors[0]);
   }
 
-  /** 正面暖光把人照亮、背后一盏冷色轮廓光把人和背景分开、脚下一圈光斑点出"这里有聚光灯"。 */
+  private glowTex(color: string): THREE.CanvasTexture {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d')!;
+    const grad = c.createRadialGradient(64, 64, 4, 64, 64, 64); grad.addColorStop(0, color + 'ff'); grad.addColorStop(0.55, color + '55'); grad.addColorStop(1, color + '00');
+    c.fillStyle = grad; c.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  /** 正面暖光把人照亮、背后一盏冷色轮廓光把人和背景分开、脚下一圈光斑点出"这里有聚光灯"；
+   * 另外加顶部光柱 + 看台零星闪光灯把上半屏填满，不是空黑一片。
+   * 人物用的暖光强度刻意压低一档——太亮会把高饱和球衣（粉/紫一类）洗得发白，
+   * 看台亮度改由下面新增的顶灯 + 环境光单独负责，两边互不影响。 */
   private buildHeroLights(cx: number, cy: number, teamColor: string) {
     const scene = this.court.scene; const H = this.starHeight;
-    const key = new THREE.SpotLight(0xfff2da, 190, 26, 0.65, 0.55, 1.4);
+    const key = new THREE.SpotLight(0xfff2da, 148, 26, 0.65, 0.55, 1.4);
     key.position.set(cx - 3.2, H * 2.6, cy - 4.6); key.target.position.set(cx, H * 0.55, cy); scene.add(key, key.target);
-    const rim = new THREE.SpotLight(0xbfe3ff, 120, 26, 0.7, 0.5, 1.4);
+    const rim = new THREE.SpotLight(0xbfe3ff, 92, 26, 0.7, 0.5, 1.4);
     rim.position.set(cx + 2.4, H * 2.8, cy + 2.6); rim.target.position.set(cx, H * 0.9, cy); scene.add(rim, rim.target);
-    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d')!;
-    const grad = c.createRadialGradient(64, 64, 4, 64, 64, 64); grad.addColorStop(0, teamColor + 'aa'); grad.addColorStop(0.6, teamColor + '33'); grad.addColorStop(1, teamColor + '00');
-    c.fillStyle = grad; c.fillRect(0, 0, 128, 128);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const poolTex = this.glowTex(teamColor);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(cx, 0.02, cy); scene.add(pool);
+
+    // 顶部聚光灯光柱：几根半透明圆锥模拟看得见的光柱，让上半屏不是空黑
+    const shaftTex = this.glowTex('#fff6e0');
+    const mkShaft = (x: number, z: number, h: number, r: number, op: number) => {
+      const geo = new THREE.ConeGeometry(r, h, 18, 1, true);
+      const mat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const cone = new THREE.Mesh(geo, mat); cone.position.set(x, H * 3.6 - h / 2, z); scene.add(cone);
+    };
+    mkShaft(cx + 4, cy - 1, H * 2.8, 1.4, 0.22);
+    mkShaft(cx + 7.5, cy + 2.8, H * 3.0, 1.7, 0.18);
+    mkShaft(cx + 11, cy - 3.2, H * 3.2, 1.9, 0.14);
+    // 看台零星闪光灯：小颗粒随机分布，各自相位闪烁
+    const flashTex = this.glowTex('#ffffff');
+    let seed = 11; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let i = 0; i < 16; i++) {
+      const mat = new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const spr = new THREE.Sprite(mat);
+      const x = cx + 2 + rnd() * 22, z = cy + (rnd() - 0.5) * 20, y = 2 + rnd() * 7;
+      spr.position.set(x, y, z); spr.scale.setScalar(0.22 + rnd() * 0.3); scene.add(spr);
+      this.flashes.push({ spr, ph: rnd() * 6.28, speed: 1.2 + rnd() * 2.4 });
+    }
   }
+  private flashes: { spr: THREE.Sprite; ph: number; speed: number }[] = [];
 
   /**
    * 计算镜头：aspect 画布宽高比；half 为手机半身构图；sideBias<0 把球星推向画面左侧；focus 缺省时用球星当前位置（用于固定镜头等他走入画面）。
@@ -71,15 +101,18 @@ export class HeroStage {
     const H = this.starHeight;
     const fov = 32;   // 比纯肖像用的长焦稍宽，露出一点看台/灯带背景，不是纯黑一片
     // 手机半身构图拉到腰部以上（不是只露脸），留出边距让手上的球完整入画
-    const fracV = mode === 'half' ? 0.68 : 0.62;
+    // 手机半身构图要给底部「下一场」浮层让出空间（它盖住屏幕下方约三分之一），
+    // 不能让腰/球正好落在那条线以下，所以 half 模式要比单纯「腰部以上」更松一档
+    const fracV = mode === 'half' ? 0.44 : 0.86;
     const span = mode === 'half' ? H * 0.62 : H;
-    const midY = mode === 'half' ? H * 0.74 : H * 0.53;
+    // 'full' 把人物压低一点，头顶留一点空、脚不贴底边
+    const midY = mode === 'half' ? H * 0.66 : H * 0.58;
     const d = span / (2 * fracV * Math.tan((fov * Math.PI) / 360));
     const camY = Math.max(0.75, midY - H * 0.22);
     const gx = focus?.x ?? this.star.x, gz = focus?.y ?? this.star.y;
     const px = gx - d, pz = gz;
     const lx = gx + H * 0.5;
-    const lz = gz - sideBias * (mode === 'half' ? 0 : H * 0.62);
+    const lz = gz - sideBias * (mode === 'half' ? H * 0.26 : H * 0.62);
     void aspect;
     return { px, py: camY, pz, lx, ly: midY, lz, fov };
   }
@@ -91,6 +124,7 @@ export class HeroStage {
 
   update(dt: number, render = true) {
     this.t += dt;
+    for (const f of this.flashes) { const k = 0.25 + 0.75 * Math.max(0, Math.sin(this.t * f.speed + f.ph)); (f.spr.material as THREE.SpriteMaterial).opacity = k * 0.85; }
     this.court.draw(this.g, { dt, time: this.t, ctlIds: new Set(), passHint: null, netAnim: [9, 9], heroHold: this.holdSet }, render);
   }
 

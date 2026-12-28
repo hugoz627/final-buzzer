@@ -241,12 +241,17 @@ export class Motion {
         break;
       }
       case 'hold': {
-        // 仅展示用（总览/选秀夜人像舞台）：和 gather 一样的双手对称抓球几何（已验证不会撑坏球衣网格），
-        // 只是整体往下、往一侧刚体平移到髋部高度，球不挡胸前号码
-        lean = 0.05;
-        const bx = H * 0.2, by = H * 0.68, bz = zs * H * 0.12;
+        // 仅展示用（总览/选秀夜人像舞台）：挺直脊背、骨盆不前倾，重心放在惯用手同侧腿（支撑腿收窄居中，
+        // 另一条腿放松前伸外展）；单手把球夹在同侧髋部外侧，不挡胸前号码；另一只手不额外做 IK，
+        // 沿用待机动作自然下垂（避免像双手抓球那样在肩部网格上叠加应力，产生破绽）。
+        lean = 0.015; crouch = 0.03; legsIK = true; footRate = 10;
+        footT[domI].set(-0.015 * H, fy, ZOF(domI) * (hipHalf + 0.018 * H));
+        footT[oI].set(0.065 * H, fy, ZOF(oI) * (hipHalf + 0.07 * H));
+        const bx = H * 0.12, by = H * 0.56, bz = zs * H * 0.16;
         ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
-        for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(bx, by, bz + ZOF(i) * H * 0.065); hYaw[i] = ZOF(i) * Math.PI / 2; hPitch[i] = 0.2; curl[i] = 0.8; }
+        ikH[domI] = true; handT[domI].set(bx, by, bz); hYaw[domI] = zs * Math.PI / 2; hPitch[domI] = 0.35; curl[domI] = 0.78;
+        // 另一只手明确摆到身侧自然下垂（不借用待机循环动作当前播放到的任意一帧，那样角度不可控）
+        ikH[oI] = true; handT[oI].set(H * 0.015, H * 0.38, ZOF(oI) * H * 0.14); hYaw[oI] = ZOF(oI) * Math.PI / 2 * 0.3; hPitch[oI] = 0.05; curl[oI] = 0.15;
         break;
       }
       case 'pass': {
@@ -385,7 +390,7 @@ export class Motion {
       }
     }
     // 原地站着/运球/持球时，现成的站姿动作两脚分得太开：用 IK 把两脚收到与肩同宽，轻微屈膝
-    if (!legsIK && p.speed < 0.35 && (p.mode === 'idle' || p.mode === 'run' || p.mode === 'dribble' || p.mode === 'gather' || p.mode === 'pass' || p.mode === 'hold')) {
+    if (!legsIK && p.speed < 0.35 && (p.mode === 'idle' || p.mode === 'run' || p.mode === 'dribble' || p.mode === 'gather' || p.mode === 'pass')) {
       legsIK = true; footRate = 12; crouch = 0.035 + (p.mode === 'dribble' ? 0.05 : 0); stance(0.035 * H, -0.03 * H, 0.012 * H);
     }
 

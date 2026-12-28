@@ -86,10 +86,10 @@ export class Court3D {
   }
   /** 主场大厅/人物特写等静态展示场景：压暗整体灯光、收紧雾效，靠外部额外聚光灯打主体。 */
   setHeroMode(on: boolean) {
-    this.hemi.intensity = on ? 0.55 : 0.55; this.key.intensity = on ? 1.3 : 2.1;
-    for (const sp of this.spots) sp.intensity = on ? 280 : 520;
+    this.hemi.intensity = on ? 1.05 : 0.55; this.key.intensity = on ? 1.3 : 2.1;
+    for (const sp of this.spots) sp.intensity = on ? 330 : 520;
     // 指数雾：近处清楚、队友那个距离明显发虚、再远的看台只是雾蒙蒙地看得出轮廓，不是纯黑一片
-    this.scene.fog = on ? new THREE.FogExp2(0x05060b, 0.062) : new THREE.Fog(0x05060b, 26, 70);
+    this.scene.fog = on ? new THREE.FogExp2(0x05060b, 0.042) : new THREE.Fog(0x05060b, 26, 70);
   }
 
   private buildArena() {

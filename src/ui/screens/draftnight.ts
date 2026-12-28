@@ -75,11 +75,12 @@ export function renderDraftNight(app: App) {
     clear(root);
     const t = s.teams[pick.tid];
     const canvas = h('canvas', { class: 'ovw-stage' }) as HTMLCanvasElement;
+    // 人物站在画面右三分之一，文字全部放左侧（顺位最大、队名其次、球员名字最小但仍清楚可读），互不遮挡
     const info = h('div', { class: 'dncall-overlay' },
-      h('div', { class: 'dncall-top' },
+      h('div', { class: 'dncall-textstack' },
         h('div', { class: 'dncall-pick' }, h('span', { class: 'ovw-num' }, `第 ${pick.pick} 顺位`)),
-        h('h1', { class: 'dncall-team' }, `${t.city}${t.nick}`)),
-      h('div', { class: 'dncall-name' }, p.name));
+        h('h1', { class: 'dncall-team' }, `${t.city}${t.nick}`),
+        h('div', { class: 'dncall-name' }, p.name)));
     const backdrop = h('div', { class: 'dncall-backdrop', style: { background: `linear-gradient(180deg, ${t.colors[0]}55, ${t.colors[0]}22 55%, transparent 85%)` } });
     root.append(canvas, backdrop, info, skipBtn());
     let stage: HeroStage | null = null; let raf = 0; let last = performance.now(); let dead = false; let walkedIn = false; let t0 = 0; let endTimer = 0;
@@ -87,7 +88,7 @@ export function renderDraftNight(app: App) {
     const resize = () => {
       const r = canvas.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
       stage?.resize(r.width, r.height);
-      const aspect = r.width / r.height; stage?.applyFrame(aspect, aspect < 0.9 ? 'half' : 'full', 0, { x: cx, y: cy });
+      const aspect = r.width / r.height; stage?.applyFrame(aspect, aspect < 0.9 ? 'half' : 'full', 1, { x: cx, y: cy });
     };
     const ro = new ResizeObserver(resize); ro.observe(canvas);
     const end = () => { if (dead) return; dead = true; window.clearTimeout(endTimer); cancelAnimationFrame(raf); ro.disconnect(); stage?.dispose(); if (!killed) cont(); };
@@ -115,7 +116,10 @@ export function renderDraftNight(app: App) {
       if (dead || killed) return;
       loadAthleteAsset().then((asset) => {
         if (dead || killed) return;
-        const mates: [Player, Player] = [{ ...p, id: 'dncall-m1' }, { ...p, id: 'dncall-m2' }];
+        // 队友只是垫场的占位人形（见 herostage.ts 里关于 mates 不能留空的说明），但不能和主角穿同一个号码，
+        // 不然看着像复制人——借主角的号码错开算两个不会撞上、也不会和主角相同的号码
+        const m1Num = ((p.num + 10) % 99) + 1, m2Num = ((p.num + 36) % 99) + 1;
+        const mates: [Player, Player] = [{ ...p, id: 'dncall-m1', num: m1Num }, { ...p, id: 'dncall-m2', num: m2Num }];
         try { stage = new HeroStage(canvas, app.prefs.quality, asset, { colors: t.colors, short: t.abbr, star: p, mates }); }
         catch { end(); return; }
         stage.setPos(startX, cy); stage.setFace(0);

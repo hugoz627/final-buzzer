@@ -26,7 +26,8 @@ export const CRESTS: Record<string, CrestDef> = {
   // 雷鸟 Thunderbird：正面展翅猛禽，鸟头居中有喙，闪电融进翅膀的负形里
   YCT: {
     name: '雷鸟',
-    primary: '#2b2f3a', outline: '#14161c',
+    // 深色主体在深色背景（人像舞台）上容易糊成一团，描边改成亮色，轮廓才看得出来
+    primary: '#2b2f3a', outline: '#b8c2d9',
     body: 'M32 6 L37 15 L59 29 L52 34 L41 29 L36 40 L32 48 L28 40 L23 29 L12 34 L5 29 L27 15 Z',
     shade: 'M32 10 L35 16 L48 25 L44 28 L37 25 L34 33 L32 38 L30 33 L27 25 L20 28 L16 25 L29 16 Z', shadeColor: '#1b1d24',
     light: 'M32 16 L34 22 L32 30 L30 22 Z', lightColor: '#ffd84a',
@@ -43,15 +44,15 @@ export const CRESTS: Record<string, CrestDef> = {
     detail: 'M32 44 L34 48 L32 52 L30 48 Z M22 24 A2.6 2.6 0 1 1 22 24.2 Z M42 24 A2.6 2.6 0 1 1 42 24.2 Z', detailColor: '#3a1708',
     teamBit: 'M14 2 L10 11 L18 10 Z M50 2 L54 11 L46 10 Z',
   },
-  // 海豚 Dolphin：跃起侧身，长吻、背鳍、分叉尾鳍，自然青灰体色、白色腹部
+  // 海豚 Dolphin：跃出水面的弓形侧身，细长吻部、弯月背鳍（不是鲨鱼的尖三角背鳍/尖牙感）、微笑嘴线
   YSD: {
     name: '海豚',
-    primary: '#5b7b8c', outline: '#263640',
-    body: 'M4 34 L14 28 L22 20 L28 18 L32 6 L36 18 L46 22 L54 28 L62 20 L54 32 L62 40 L50 34 L38 36 L26 38 L14 38 Z',
-    shade: 'M28 18 L32 6 L36 18 L46 22 L40 22 Z', shadeColor: '#3f5866',
-    light: 'M4 34 L14 28 L18 32 L14 38 Z', lightColor: '#eef4f6',
-    detail: 'M23 22 A1.6 1.6 0 1 1 23 22.2 Z M5 33 L8 34 L5 36 Z', detailColor: '#1c262c',
-    teamBit: 'M46 22 L54 28 L50 30 L44 25 Z',
+    primary: '#5b7b8c', outline: '#26424d',
+    body: 'M60 32 C55 20 46 12 36 11 C34 6 29 3 24 6 C26 9 28 12 31 13 C22 15 12 21 5 29 C2 33 1 36 2 40 C5 37 8 36 10 38 C8 42 7 45 9 48 C13 44 16 40 19 39 C28 43 40 42 48 37 C53 36 57 35 60 32 Z',
+    shade: 'M36 11 C34 6 29 3 24 6 C26 9 28 12 31 13 C32 12.4 33.6 11.6 36 11 Z', shadeColor: '#3f5866',
+    light: 'M19 39 C28 43 40 42 48 37 C46 41 38 45 28 45 C24 45 21 42 19 39 Z', lightColor: '#eef4f6',
+    detail: 'M45 21 A1.7 1.7 0 1 1 45 21.2 Z M48 28 C51 31.2 55 31.4 58.5 29.2 C55.3 33 50.8 32.6 48 28 Z', detailColor: '#16242b',
+    teamBit: 'M2 40 C5 37 8 36 10 38 C8 42 7 45 9 48 C6 46 3 43 2 40 Z',
   },
   // 北狼 Wolf：正脸窄长口鼻，耳朵更竖更靠拢，露出獠牙，自然灰白体色
   XYW: {

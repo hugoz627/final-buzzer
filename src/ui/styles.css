@@ -108,13 +108,16 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 .draft-row.me { background:rgba(255,213,90,.14); border-radius:6px; }
 .draft-log { padding:6px 10px; }
 .dncall-backdrop { position:absolute; inset:0; pointer-events:none; }
-.dncall-overlay { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; pointer-events:none;
+.dncall-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-start; text-align:left; pointer-events:none;
   font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif; }
-.dncall-top { padding-top:5%; text-shadow:0 4px 24px rgba(0,0,0,.7); }
-/* 顺位数字是这一屏里最大的字，队名其次；都放在上半屏，不压在球员腿上 */
-.dncall-pick .ovw-num { font-size:clamp(56px,11vw,128px); font-weight:900; letter-spacing:-.02em; color:#ffd55a; display:block; }
-.dncall-team { font-size:clamp(26px,4.4vw,48px); font-weight:900; color:#fff; margin:2px 0 0; letter-spacing:-.01em; }
-.dncall-name { padding:0 0 4%; font-size:16px; font-weight:700; color:#cfd6ea; opacity:.85; background:linear-gradient(0deg, rgba(4,6,10,.6), transparent); width:100%; padding-top:14px; }
+/* 人物站在画面右三分之一，文字全部堆在左侧：顺位最大、队名其次、球员名字最小但仍清楚可读 */
+.dncall-textstack { padding-left:6%; max-width:40%; text-shadow:0 4px 24px rgba(0,0,0,.75); }
+.dncall-pick .ovw-num { font-size:clamp(44px,8vw,96px); font-weight:900; letter-spacing:-.02em; color:#ffd55a; display:block; }
+.dncall-team { font-size:clamp(22px,3.6vw,40px); font-weight:900; color:#fff; margin:6px 0 14px; letter-spacing:-.01em; }
+.dncall-name { font-size:clamp(17px,2.4vw,26px); font-weight:800; color:#e8eefc; opacity:.95; }
+@media (max-width:760px) {
+  .dncall-textstack { padding-left:5%; max-width:62%; }
+}
 
 /* 球队总览样张（dev-only，?screen=overview-sample）：整屏 3D 主场 + 信息直接压在画面上，不用卡片 */
 .ovw2 { padding:0; overflow:hidden; background:#05060b; }
@@ -129,7 +132,7 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 .ovw-topnav span.on { opacity:1; color:#fff; border-color:var(--acc,#6fd0ff); }
 
 /* 挪到球员身侧的空地上（不压在腿上），用独立的圆角底板而不是贴边的渐变 */
-.ovw-nameplate { position:absolute; left:33%; top:26%; max-width:30%; padding:14px 18px; border-radius:14px; background:linear-gradient(160deg, rgba(6,9,16,.74), rgba(6,9,16,.4) 80%); }
+.ovw-nameplate { position:absolute; left:46%; top:20%; max-width:26%; padding:14px 18px; border-radius:14px; background:linear-gradient(160deg, rgba(6,9,16,.74), rgba(6,9,16,.4) 80%); }
 .ovw-nameplate .tag { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--acc2,#ffd55a); text-transform:uppercase; }
 .ovw-nameplate h2 { margin:2px 0 4px; font-size:clamp(22px,2.8vw,34px); font-weight:900; letter-spacing:-.01em; color:#fff; text-shadow:0 2px 14px rgba(0,0,0,.6); }
 .ovw-nameplate .sub { font-size:14px; color:#cfd6ea; opacity:.92; }
@@ -163,4 +166,20 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
   .ovw-nameplate { bottom:auto; top:58px; left:0; right:0; max-width:none; text-align:center; padding:4px 6% 40px; background:linear-gradient(180deg, rgba(4,6,10,.55), rgba(4,6,10,0) 80%); border-radius:0; }
   .ovw-nameplate .tag { display:none; }
   .ovw-band { position:absolute; left:0; right:0; bottom:0; display:none; }
+}
+
+/* 「阵容」样张：和总览同一套 3D 主场大厅背景，左侧叠一张球员列表玻璃面板 */
+.rst-panel { pointer-events:auto; position:absolute; left:3%; top:9%; bottom:6%; width:min(520px,44vw); overflow-y:auto;
+  background:linear-gradient(160deg, rgba(6,9,16,.84), rgba(6,9,16,.64)); border-radius:16px; padding:14px 18px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+.rst-head { display:flex; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:4px; }
+.rst-head b { font-size:19px; font-weight:900; color:#fff; }
+.rst-sub { font-size:11px; font-weight:800; letter-spacing:2px; color:#9fb0d8; text-transform:uppercase; margin:12px 2px 4px; }
+.rst-row { display:flex; align-items:center; gap:10px; padding:7px 6px; border-radius:8px; }
+.rst-row.starter { background:rgba(255,255,255,.05); }
+.rst-num { width:24px; text-align:center; font-weight:800; color:#ffd55a; font-size:14px; }
+.rst-name { flex:1; min-width:0; color:#f3f6ff; font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rst-pos { width:26px; color:#9aa5c4; font-size:12px; }
+.rst-meta { width:104px; color:#8d97b3; font-size:11px; text-align:right; }
+@media (max-width:760px) {
+  .rst-panel { left:0; right:0; top:auto; bottom:0; width:auto; max-height:56%; border-radius:18px 18px 0 0; }
 }
