@@ -71,9 +71,9 @@ test('生涯球员：选秀夜完整走一遍（试训、预测顺位、逐个�
   await page.getByRole('button', { name: /^选秀夜开始/ }).click();
   await expect(page.getByRole('heading', { name: '选秀夜' })).toBeVisible();
   await expect(page.locator('.draft-row', { hasText: '#1' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText('念到了你的名字')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.draft-row.me')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^欢迎加入/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.draft-row.me')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.dncall-team')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('heading', { name: /^欢迎加入/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: '进入球队' }).click();
   await page.waitForSelector('.hub', { timeout: 30_000 });
   await expect(page.locator('.hub-head')).toContainText('生涯模式');

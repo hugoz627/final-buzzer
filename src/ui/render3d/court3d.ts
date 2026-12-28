@@ -34,6 +34,8 @@ export class Court3D {
   private ring: THREE.Mesh;
   private hintRing: THREE.Mesh;
   private key!: THREE.DirectionalLight;
+  private hemi!: THREE.HemisphereLight;
+  private spots: THREE.SpotLight[] = [];
   private nets: { geo: THREE.BufferGeometry; base: Float32Array; hx: number }[] = [];
   private crowd: { mesh: THREE.InstancedMesh; head: THREE.InstancedMesh; base: { x: number; y: number; z: number; ph: number; col: number }[]; } | null = null;
   private crowdPulse = 0; private crowdBob = 0;
@@ -68,14 +70,20 @@ export class Court3D {
 
   // ---------------- 场馆 ----------------
   private buildLights() {
-    this.scene.add(new THREE.HemisphereLight(0xcfd9ff, 0x7a5430, 0.55));
+    this.hemi = new THREE.HemisphereLight(0xcfd9ff, 0x7a5430, 0.55); this.scene.add(this.hemi);
     const key = new THREE.DirectionalLight(0xfff1dc, 2.1); key.position.set(10, 20, 14); key.target.position.set(14, 0, 7.5); this.scene.add(key, key.target);
     if (this.quality !== 'low') {
       key.castShadow = true; const s = key.shadow; s.mapSize.set(this.quality === 'high' ? 2048 : 1024, this.quality === 'high' ? 2048 : 1024);
       s.camera.left = -11; s.camera.right = 11; s.camera.top = 9; s.camera.bottom = -9; s.camera.near = 4; s.camera.far = 50; s.bias = -0.0004; s.normalBias = 0.03; s.radius = 3;
     }
     this.key = key;
-    for (const x of [6, 14, 22]) { const sp = new THREE.SpotLight(0xfff4e6, 520, 40, 0.95, 0.85, 2); sp.position.set(x, 15, 7.5); sp.target.position.set(x, 0, 7.5); this.scene.add(sp, sp.target); }
+    for (const x of [6, 14, 22]) { const sp = new THREE.SpotLight(0xfff4e6, 520, 40, 0.95, 0.85, 2); sp.position.set(x, 15, 7.5); sp.target.position.set(x, 0, 7.5); this.scene.add(sp, sp.target); this.spots.push(sp); }
+  }
+  /** 主场大厅/人物特写等静态展示场景：压暗整体灯光、收紧雾效，靠外部额外聚光灯打主体。 */
+  setHeroMode(on: boolean) {
+    this.hemi.intensity = on ? 0.28 : 0.55; this.key.intensity = on ? 0.5 : 2.1;
+    for (const sp of this.spots) sp.intensity = on ? 60 : 520;
+    this.scene.fog = new THREE.Fog(0x05060b, on ? 6 : 26, on ? 11.5 : 70);
   }
 
   private buildArena() {

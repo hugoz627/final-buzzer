@@ -100,7 +100,9 @@ export function createCareerSaveWithNight(o: CareerOpts): { save: GameSave; nigh
   const id = `p${s.nextId++}`;
   const used = new Set(Object.values(s.players).map((p) => p.name));
   let nm = spec.name; let k = 2; while (used.has(nm)) nm = `${spec.name}${k++}`;
-  const combine = { reach: Math.round(spec.height + 8 + (spec.pos === 'C' ? 6 : 0)), vert: Math.round(clamp(60 + r.jmp * 0.45, 55, 115)), sprint: Math.round((3.6 - r.spd * 0.0065) * 100) / 100 };
+  // 摸高（站立摸高）按身高估出臂展：身高 × 约 1.33（真实数据里身高 cm 的 1.30～1.36 倍），长人略加、控卫略减
+  const reach = Math.round(spec.height * 1.33 + (spec.pos === 'C' ? 3 : spec.pos === 'PF' ? 1 : spec.pos === 'PG' ? -3 : 0));
+  const combine = { reach, vert: Math.round(clamp(60 + r.jmp * 0.45, 55, 115)), sprint: Math.round((3.6 - r.spd * 0.0065) * 100) / 100 };
   const p: Player = {
     id, name: nm, pos: spec.pos, age: 19, height: spec.height, num: spec.num, r, pot: clamp(Math.round(o2 + clamp(rng.normal(3 + Math.max(0, o2 - 40) * 0.15, 3), 0, 12)), o2 + 3, 90),
     tend: { shoot: ({ sniper: 0.62, slasher: 0.5, playmaker: 0.4, lockdown: 0.35, rim: 0.4, allround: 0.5 })[spec.arch], three: ({ sniper: 0.7, slasher: 0.25, playmaker: 0.4, lockdown: 0.35, rim: 0.05, allround: 0.4 })[spec.arch], drive: ({ sniper: 0.3, slasher: 0.75, playmaker: 0.55, lockdown: 0.4, rim: 0.3, allround: 0.5 })[spec.arch] },

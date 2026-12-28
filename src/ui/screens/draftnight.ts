@@ -1,10 +1,12 @@
 import { h, clear } from '../dom';
 import type { App } from '../app';
-import type { DraftNightInfo } from '../../core/career';
-import { RATING_KEYS, RATING_LABEL } from '../../core/constants';
+import type { DraftNightInfo, DraftNightPick } from '../../core/career';
+import { COURT_L, HOOP_Y, RATING_KEYS, RATING_LABEL } from '../../core/constants';
 import type { SlotId } from '../../core/save';
-import type { GameSave } from '../../core/types';
+import type { GameSave, Player } from '../../core/types';
 import { bar, kv, logo, ovrBadge, ratingColor } from '../widgets';
+import { loadAthleteAsset } from '../render3d/athlete';
+import { HeroStage } from '../render3d/herostage';
 
 export interface DraftNightCtx { save: GameSave; night: DraftNightInfo; slot: SlotId }
 
@@ -17,12 +19,12 @@ export function renderDraftNight(app: App) {
   const ctx = app.pendingCareerNight!; const { save: s, night } = ctx;
   const p = s.players[s.career!.pid];
   let step: 'combine' | 'mock' | 'reveal' | 'join' = 'combine';
-  let revealIdx = 0; let timer = 0;
+  let revealIdx = 0; let timer = 0; let killed = false;
   const root = h('div', { class: 'screen draftnight' });
   app.root.appendChild(root);
 
   function finish() {
-    window.clearTimeout(timer);
+    killed = true; window.clearTimeout(timer);
     app.pendingCareerNight = null; app.save = s; app.slot = ctx.slot; app.persist(); app.go('hub');
   }
   const skipBtn = () => h('button', { class: 'btn small', style: { position: 'absolute', top: '10px', right: '10px' }, onclick: finish }, '跳过选秀夜 ›');
@@ -54,23 +56,81 @@ export function renderDraftNight(app: App) {
       revealIdx++;
       const atYou = night.picks[revealIdx - 1]?.isYou;
       drawReveal();
-      if (revealIdx < night.picks.length) tick(atYou ? 900 : revealIdx > night.picks.length - 4 ? 650 : 140);
+      if (atYou) {
+        // 先让列表里亮出自己这一行停一拍，再切到 3D 念名字舞台，不是悄无声息地直接跳场景
+        timer = window.setTimeout(() => {
+          startCallScene(night.picks[revealIdx - 1], () => {
+            if (killed) return;
+            if (revealIdx < night.picks.length) { drawReveal(); tick(140); } else window.setTimeout(() => { step = 'join'; drawJoin(); }, 300);
+          });
+        }, 700);
+        return;
+      }
+      if (revealIdx < night.picks.length) tick(revealIdx > night.picks.length - 4 ? 650 : 140);
       else window.setTimeout(() => { step = 'join'; drawJoin(); }, 1100);
     }, delay);
+  }
+  /** 念到你的名字：3D 舞台单人出场——聚光灯下穿新球衣走出，定格后打出顺位与队名大字。 */
+  function startCallScene(pick: DraftNightPick, cont: () => void) {
+    clear(root);
+    const t = s.teams[pick.tid];
+    const canvas = h('canvas', { class: 'ovw-stage' }) as HTMLCanvasElement;
+    const info = h('div', { class: 'dncall-overlay' },
+      h('div', { class: 'dncall-pick' }, '第 ', h('span', { class: 'ovw-num' }, String(pick.pick)), ' 顺位'),
+      h('h1', { class: 'dncall-team' }, `${t.city}${t.nick}`),
+      h('div', { class: 'dncall-name' }, p.name));
+    root.append(canvas, info, skipBtn());
+    let stage: HeroStage | null = null; let raf = 0; let last = performance.now(); let dead = false; let walkedIn = false; let t0 = 0; let endTimer = 0;
+    const cx = COURT_L * 0.47, cy = HOOP_Y; const startX = cx - 5.5; const dur = 1.25; const hold = 8;
+    const resize = () => {
+      const r = canvas.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+      stage?.resize(r.width, r.height);
+      const aspect = r.width / r.height; stage?.applyFrame(aspect, aspect < 0.9 ? 'half' : 'full', 0, { x: cx, y: cy });
+    };
+    const ro = new ResizeObserver(resize); ro.observe(canvas);
+    const end = () => { if (dead) return; dead = true; window.clearTimeout(endTimer); cancelAnimationFrame(raf); ro.disconnect(); stage?.dispose(); if (!killed) cont(); };
+    // 走位进度按真实流逝时间算（不用每帧 dt 累加），这样渲染再慢也不会被拖成"一直在走"。
+    const frame = (now: number) => {
+      if (dead) return;
+      if (killed) { dead = true; window.clearTimeout(endTimer); ro.disconnect(); stage?.dispose(); return; }
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!stage) return;
+      const elapsed = (now - t0) / 1000;
+      if (elapsed < dur) { const k = elapsed / dur; const ek = 1 - (1 - k) * (1 - k); stage.setPos(startX + (cx - startX) * ek, cy); }
+      else if (!walkedIn) {
+        walkedIn = true; stage.setPos(cx, cy); stage.setFace(-Math.PI * 0.75);
+        // 位置是整帧跳过去的，瞬时速度会被算得很大，姿势会像还在跑——真实设备上几帧（几十毫秒）就收敛掉了，
+        // 这里直接用小步长连续推几十步模拟出同样的收敛，不必等渲染慢的设备再出好几个真实帧才站稳。
+        for (let i = 0; i < 24; i++) stage.update(0.05, false);
+        (window as unknown as { __dnWalkedIn?: boolean }).__dnWalkedIn = true;   // 调试/截图用：走位到位（已站稳）后置 true
+        endTimer = window.setTimeout(end, hold * 1000);
+      }
+      stage.update(dt);
+    };
+    // 建 3D 场景是重同步活，先让浏览器把刚插进去的顺位/队名文字这一帧画出来，不然这段时间屏幕会看着像卡住了
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (dead || killed) return;
+      loadAthleteAsset().then((asset) => {
+        if (dead || killed) return;
+        const mates: [Player, Player] = [{ ...p, id: 'dncall-m1' }, { ...p, id: 'dncall-m2' }];
+        try { stage = new HeroStage(canvas, app.prefs.quality, asset, { colors: t.colors, short: t.abbr, star: p, mates }); }
+        catch { end(); return; }
+        stage.setPos(startX, cy); stage.setFace(0);
+        resize(); t0 = performance.now(); last = t0; raf = requestAnimationFrame(frame);
+      }).catch(() => end());
+    }));
   }
   function drawReveal() {
     clear(root);
     const shown = night.picks.slice(0, revealIdx);
-    const last = shown[shown.length - 1];
-    const youJustCalled = last?.isYou;
     const log = h('div', { class: 'card draft-log', style: { maxHeight: '360px', overflowY: 'auto' } },
       ...shown.map((x, i) => h('div', { class: `draft-row ${x.isYou ? 'me' : ''}`, style: { padding: '6px 4px', borderBottom: i < shown.length - 1 ? '1px solid var(--line,#2a3347)' : undefined, display: 'flex', alignItems: 'center', gap: '8px' } },
         h('b', { style: { width: '34px' } }, `#${x.pick}`), logo(s.teams[x.tid], 20), h('span', { class: 'muted', style: { width: '90px' } }, s.teams[x.tid].city + s.teams[x.tid].nick), h('span', null, x.name))));
     root.append(skipBtn(), h('div', { style: { maxWidth: '640px', margin: '0 auto', padding: '16px' } },
       h('h2', { style: { textAlign: 'center' } }, '选秀夜'),
       h('p', { class: 'muted', style: { textAlign: 'center' } }, `第 ${shown.length} / ${night.picks.length} 顺位`),
-      log,
-      youJustCalled ? h('div', { class: 'card', style: { marginTop: '10px', textAlign: 'center', borderColor: s.teams[last.tid].colors[0] } }, h('h3', null, '🎉 念到了你的名字！'), h('p', null, `第 ${last.pick} 顺位，${s.teams[last.tid].city}${s.teams[last.tid].nick} 选择了 ${p.name}！`)) : null));
+      log));
     log.scrollTop = log.scrollHeight;   // 一直滚动到最新一条报名，不然选到自己时看不出"逐个"的过程
   }
   function drawJoin() {
