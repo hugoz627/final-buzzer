@@ -4,7 +4,7 @@ import type { LP } from '../../core/live/model';
 import type { Court3D } from './court3d';
 
 export interface Popup { x: number; y: number; z: number; text: string; t: number; color: string; big?: boolean }
-export interface HudOpts { ctlIds: Set<string>; banner: { text: string; sub?: string; t: number } | null; popups: Popup[]; label?: string | null }
+export interface HudOpts { ctlIds: Set<string>; banner: { text: string; sub?: string; t: number } | null; popups: Popup[]; label?: string | null; inboundHint?: string | null }
 
 function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -38,7 +38,15 @@ export class Hud {
     this.offscreenArrow(court);
     this.board(g);
     this.banner(o.banner);
+    if (o.inboundHint) this.inboundHint(o.inboundHint);
     if (o.label) { c.fillStyle = 'rgba(8,10,18,.8)'; rr(c, 14, this.h - 52, 210, 36, 8); c.fill(); c.fillStyle = '#ff7a59'; c.font = `800 18px ${FONT}`; c.textAlign = 'left'; c.fillText(`● ${o.label}`, 28, this.h - 27); }
+  }
+  /** 边线/底线发球：提示按哪个键发球，一直显示到球发出去为止（不像 banner 那样自动淡出）。 */
+  private inboundHint(text: string) {
+    const c = this.ctx; const s = Math.max(0.7, Math.min(1.25, this.w / 1000));
+    const bw = Math.min(this.w * 0.7, 360 * s), bh = 40 * s, x = this.w / 2 - bw / 2, y = this.h * 0.68 - bh / 2;
+    c.fillStyle = 'rgba(10,13,22,.88)'; rr(c, x, y, bw, bh, 10 * s); c.fill(); c.strokeStyle = 'rgba(255,213,90,.6)'; c.lineWidth = 1.5; c.stroke();
+    c.textAlign = 'center'; c.fillStyle = '#ffd55a'; c.font = `800 ${16 * s}px ${FONT}`; c.fillText(text, this.w / 2, y + bh / 2 + 6 * s);
   }
 
   private tag(p: LP, x: number, y: number, col: string) {

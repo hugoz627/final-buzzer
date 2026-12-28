@@ -225,6 +225,16 @@ function offBall(g: LG, p: LP, it: Intent) {
   const name = p.ai.spot || 'top';
   let [u, v] = SPOTS[name] ?? SPOTS.top;
   if (p.ai.cutT > 0) { u = 1.7; v = (p.y < HOOP_Y ? -1 : 1) * 0.6; }
+  // 快攻/退防还没到前场时，按最终半场落位的左右侧分左中右三条车道跑，不要大家都往同一个方向挤成一团——
+  // 车道用半场落位 v 的符号来定，和后面真正站定的半场位置同侧，不会快到前场突然横跳一下换边
+  const hx = hoopX(g, p.side);
+  if (plan.mode === 'transition' && Math.abs(p.x - hx) > 9) {
+    const lane = Math.abs(v) < 1.5 ? 0 : v > 0 ? 1 : -1;
+    const laneY = clamp(HOOP_Y + lane * 5.8, 1.2, 13.8);
+    const aheadX = clamp(p.x + Math.sign(hx - p.x) * 6, 0.8, COURT_L - 0.8);
+    moveTo(it, p, aheadX, laneY, 4.2, 0.8); it.sprint = true;
+    return;
+  }
   const pt = spotXY(g, p.side, u, v);
   // 防止堆在持球人身旁
   if (holder && dist(holder, pt) < 4.0) { const [nx, ny] = normalize(pt.x - holder.x, pt.y - holder.y); pt.x = holder.x + nx * 4.3; pt.y = holder.y + ny * 4.3; }

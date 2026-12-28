@@ -407,9 +407,17 @@ export class Court3D {
     const small = this.h < 480;
     const aspect = this.camera.aspect; const fov = aspect < 1.3 ? 34 : aspect > 2 ? 30 : 31;
     this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.applyViewShift();
+    // 边线/底线发球：发球人常常贴在场边，正常镜头只会跟着发球人和球（此时二者重合），框不住任何接球队友，
+    // 上半屏全是看台。发球阶段额外把发球队三个离发球人最近的队友也框进取景范围。
+    let extraPts: { x: number; z: number }[] | undefined;
+    if (g.phase === 'inbound' && g.inbound?.who) {
+      const who = g.inbound.who; const mates = g.sides[who.side].court.filter((p) => p !== who && !p.out);
+      mates.sort((a, b2) => Math.hypot(a.x - who.x, a.y - who.y) - Math.hypot(b2.x - who.x, b2.y - who.y));
+      extraPts = mates.slice(0, 3).map((p) => ({ x: p.x, z: p.y }));
+    }
     const r = stepCameraFrame({ camX: this.camX, camZ: this.camZ, zoomW: this.zoomW }, {
       ballX: hold ? hold.x : b.x, ballZ: hold ? hold.y : b.y, ctl: ctl ? { x: ctl.x, z: ctl.y } : null,
-      centroidX: cx, attackOffset: dir * 2.4, small, aspect, fov, courtL: COURT_L, dt,
+      centroidX: cx, attackOffset: dir * 2.4, small, aspect, fov, courtL: COURT_L, dt, extraPts,
     });
     this.camX = r.camX; this.camZ = r.camZ; this.zoomW = r.zoomW;
     const shake = this.shakeAmp > 0.02 ? (Math.random() - 0.5) * this.shakeAmp * 0.14 : 0; this.shakeAmp *= Math.pow(0.02, dt);

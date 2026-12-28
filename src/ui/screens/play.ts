@@ -6,7 +6,7 @@ import { WebInput } from '../../platform/web/input';
 import type { AudioSink } from '../../platform/types';
 import { callTimeout, pauseGame, requestSub, resumePlay, setHumanIntent, stepLive, switchPlayer, type LiveGame } from '../../core/live/engine';
 import { controlled, intentFromControl, labelsFor } from '../../core/live/control';
-import { bestPassTarget } from '../../core/live/ai';
+import { bestPassTarget, chooseInboundTarget } from '../../core/live/ai';
 import type { LP, LiveEvent } from '../../core/live/model';
 import { commentary } from '../commentary';
 import { ovrOf } from '../../core/ability';
@@ -59,7 +59,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
   let banner: { text: string; sub?: string; t: number } | null = null;
   const popups: Popup[] = [];
   const netAnim: [number, number] = [0, 0];
-  let evSeed = 1; let passHint: string | null = null;
+  let evSeed = 1; let passHint: string | null = null; let inboundHint: string | null = null;
   let last = performance.now(); let raf = 0;
   let lastBounce = 0;
 
@@ -272,8 +272,14 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
           setHumanIntent(g, o.ctlSide, intentFromControl(g, o.ctlSide, { mx: f.mx, my: f.my, sprint: f.sprint, a: f.a, bPressed: f.bPressed, cPressed: f.cPressed && labelsFor(g, o.ctlSide).c !== '换人' }));
           input.setLabels(labelsFor(g, o.ctlSide));
           const p = controlled(g, o.ctlSide);
-          passHint = null;
+          passHint = null; inboundHint = null;
           if (p && g.ball.holder === p && g.off === o.ctlSide) { const i = bestPassTarget(g, p, f.mx, f.my); if (i >= 0 && Math.hypot(f.mx, f.my) > 0.2) passHint = g.sides[o.ctlSide].court[i]?.id ?? null; }
+          // 发球人是自己控制的球员时：默认接球人给个高亮提示，没有在摇摆手柄选别人时按传球键就是传给他
+          if (p && g.phase === 'inbound' && g.inbound?.who === p) {
+            const tgt = chooseInboundTarget(g, p);
+            if (passHint == null) passHint = tgt.id;
+            inboundHint = o.touch ? '点传球发球' : '按 K 发球';
+          }
         }
         if (ffQuarter >= 0 && !g.over) {
           const t0 = performance.now();
@@ -292,13 +298,13 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
     netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt);
     o.audio.setCrowd(state === 'run' ? 0.45 + Math.min(0.4, Math.abs(g.score[0] - g.score[1]) < 6 ? 0.3 : 0.1) : 0.15);
     rend.draw(g, { dt, time: performance.now() / 1000, ctlIds: ctlIds(), passHint, netAnim });
-    hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups, label: o.career && o.ctlSide != null && !controlled(g, o.ctlSide) ? '你在场下，等教练安排你上场' : null });
+    hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups, label: o.career && o.ctlSide != null && !controlled(g, o.ctlSide) ? '你在场下，等教练安排你上场' : null, inboundHint });
     void fmtTime;
   }
   introView();
   raf = requestAnimationFrame(frame);
   // 自动化测试钩子
-  (window as unknown as { __fb?: unknown }).__fb = { frame: (dt: number, render = true) => { stepLive(g, dt); handleEvents(); for (const pp of popups) pp.t += dt; if (banner) banner.t += dt; netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt); rend.draw(g, { dt, time: g.time, ctlIds: ctlIds(), passHint, netAnim }, render); if (render) hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups }); }, snap: (dt: number) => { (window as unknown as { __fb: { frame: (d: number, r?: boolean) => void } }).__fb.frame(dt, true); const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d')!; x.drawImage(canvas, 0, 0); x.drawImage(hudCv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9); }, g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt), court: rend };
+  (window as unknown as { __fb?: unknown }).__fb = { frame: (dt: number, render = true) => { stepLive(g, dt); handleEvents(); for (const pp of popups) pp.t += dt; if (banner) banner.t += dt; netAnim[0] = Math.max(0, netAnim[0] - dt); netAnim[1] = Math.max(0, netAnim[1] - dt); rend.draw(g, { dt, time: g.time, ctlIds: ctlIds(), passHint, netAnim }, render); if (render) hud.draw(g, rend, { ctlIds: ctlIds(), banner, popups, inboundHint }); }, snap: (dt: number) => { (window as unknown as { __fb: { frame: (d: number, r?: boolean) => void } }).__fb.frame(dt, true); const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d')!; x.drawImage(canvas, 0, 0); x.drawImage(hudCv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9); }, g, state: () => state, start: () => startRun(), menu: () => openMenu(), step: (dt: number) => stepLive(g, dt), court: rend };
 
   return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); input.dispose(); clear(root); delete (window as unknown as { __fb?: unknown }).__fb; };
 }
