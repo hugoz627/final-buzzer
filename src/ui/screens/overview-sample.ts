@@ -44,6 +44,7 @@ export function renderOverviewSample(app: App) {
   const pay = payroll(s, t);
   const rank = s.teams.map((x) => ({ id: x.id, v: teamOvr(s, x) })).sort((a, b) => b.v - a.v).findIndex((x) => x.id === t.id) + 1;
   const w10 = t.rec.last10.filter((x) => x).length;
+  const hurt = rosterOf(s, t).length - roster.length;
 
   const root = h('div', { class: 'screen ovw2' });
   app.root.appendChild(root);
@@ -60,9 +61,11 @@ export function renderOverviewSample(app: App) {
       h('h2', null, star.name),
       h('div', { class: 'sub' }, h('span', { class: 'ovw-num' }, `${star.pos} · ${star.height}cm`), ` · 综合 `, h('span', { class: 'ovw-num' }, String(ovr(star))))),
     h('div', { class: 'ovw-band' },
-      h('div', null, h('b', null, h('span', { class: 'ovw-num' }, `${w10}-${10 - w10}`)), h('span', null, '近 10 场')),
-      h('div', null, h('b', null, h('span', { class: 'ovw-num' }, fmtMoney(pay))), h('span', null, `薪资 / 帽 ${fmtMoney(SALARY_CAP)}${pay > TAX_LINE ? '（超奢侈税）' : pay > SALARY_CAP ? '（超帽）' : ''}`)),
-      h('div', null, h('b', null, h('span', { class: 'ovw-num' }, String(rosterOf(s, t).length - roster.length))), h('span', null, '伤病人数')),
+      h('div', null,
+        h('div', { class: 'ovw-form' }, ...t.rec.last10.map((win) => h('i', { class: win ? 'win' : 'loss' }))),
+        h('span', null, `近 10 场 ${w10} 胜 ${10 - w10} 负`)),
+      h('div', null, h('b', null, fmtMoney(pay)), h('span', null, `薪资 / 帽 ${fmtMoney(SALARY_CAP)}${pay > TAX_LINE ? '（超奢侈税）' : pay > SALARY_CAP ? '（超帽）' : ''}`)),
+      h('div', null, h('b', null, hurt > 0 ? `伤病 ${hurt} 人` : '全员健康'), h('span', null, '伤病情况')),
       h('div', null, h('b', null, GOAL_LABEL[t.owner.goal]), h('span', null, `老板目标 · 信任 ${Math.round(t.owner.trust)}`))));
   root.appendChild(overlay);
 

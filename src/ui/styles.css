@@ -107,11 +107,14 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 /* 选秀夜 */
 .draft-row.me { background:rgba(255,213,90,.14); border-radius:6px; }
 .draft-log { padding:6px 10px; }
-.dncall-overlay { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; text-align:center; padding-bottom:10%; pointer-events:none;
-  background:linear-gradient(0deg, rgba(4,6,10,.8), rgba(4,6,10,.1) 48%, rgba(4,6,10,0) 70%); font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif; }
-.dncall-pick { font-size:15px; font-weight:800; letter-spacing:3px; color:#ffd55a; text-transform:uppercase; }
-.dncall-team { font-size:clamp(32px,5.2vw,58px); font-weight:900; color:#fff; margin:6px 0; letter-spacing:-.01em; text-shadow:0 4px 20px rgba(0,0,0,.6); }
-.dncall-name { font-size:20px; font-weight:700; color:#cfd6ea; }
+.dncall-backdrop { position:absolute; inset:0; pointer-events:none; }
+.dncall-overlay { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; pointer-events:none;
+  font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif; }
+.dncall-top { padding-top:5%; text-shadow:0 4px 24px rgba(0,0,0,.7); }
+/* 顺位数字是这一屏里最大的字，队名其次；都放在上半屏，不压在球员腿上 */
+.dncall-pick .ovw-num { font-size:clamp(56px,11vw,128px); font-weight:900; letter-spacing:-.02em; color:#ffd55a; display:block; }
+.dncall-team { font-size:clamp(26px,4.4vw,48px); font-weight:900; color:#fff; margin:2px 0 0; letter-spacing:-.01em; }
+.dncall-name { padding:0 0 4%; font-size:16px; font-weight:700; color:#cfd6ea; opacity:.85; background:linear-gradient(0deg, rgba(4,6,10,.6), transparent); width:100%; padding-top:14px; }
 
 /* 球队总览样张（dev-only，?screen=overview-sample）：整屏 3D 主场 + 信息直接压在画面上，不用卡片 */
 .ovw2 { padding:0; overflow:hidden; background:#05060b; }
@@ -121,13 +124,14 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 .ovw-num { font-weight:800; letter-spacing:-.03em; transform:scaleX(.92); transform-origin:left; display:inline-block; }
 .ovw-back2 { position:absolute; top:10px; left:10px; z-index:3; }
 
-.ovw-topnav { pointer-events:auto; display:flex; gap:2px; padding:10px 14px 0; }
+.ovw-topnav { pointer-events:auto; display:flex; gap:2px; padding:10px 14px 0 148px; }
 .ovw-topnav span { font-size:13px; font-weight:700; letter-spacing:.5px; padding:7px 14px; color:#cdd3e6; opacity:.6; border-bottom:2px solid transparent; }
 .ovw-topnav span.on { opacity:1; color:#fff; border-color:var(--acc,#6fd0ff); }
 
-.ovw-nameplate { position:absolute; left:4%; bottom:22%; max-width:46%; padding:14px 18px 16px 4%; background:linear-gradient(90deg, rgba(4,6,10,.78) 0%, rgba(4,6,10,.45) 65%, rgba(4,6,10,0) 100%); }
+/* 挪到球员身侧的空地上（不压在腿上），用独立的圆角底板而不是贴边的渐变 */
+.ovw-nameplate { position:absolute; left:33%; top:26%; max-width:30%; padding:14px 18px; border-radius:14px; background:linear-gradient(160deg, rgba(6,9,16,.74), rgba(6,9,16,.4) 80%); }
 .ovw-nameplate .tag { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--acc2,#ffd55a); text-transform:uppercase; }
-.ovw-nameplate h2 { margin:2px 0 4px; font-size:clamp(26px,3.6vw,42px); font-weight:900; letter-spacing:-.01em; color:#fff; text-shadow:0 2px 14px rgba(0,0,0,.6); }
+.ovw-nameplate h2 { margin:2px 0 4px; font-size:clamp(22px,2.8vw,34px); font-weight:900; letter-spacing:-.01em; color:#fff; text-shadow:0 2px 14px rgba(0,0,0,.6); }
 .ovw-nameplate .sub { font-size:14px; color:#cfd6ea; opacity:.92; }
 
 .ovw-matchup { pointer-events:auto; position:absolute; right:3%; top:50%; transform:translateY(-50%); width:min(360px,40vw); padding:18px 20px 20px; border-radius:16px;
@@ -145,14 +149,18 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 
 .ovw-band { pointer-events:auto; display:flex; gap:1px; background:rgba(0,0,0,.3); }
 .ovw-band > div { flex:1; min-width:0; padding:10px 14px 12px; background:linear-gradient(0deg, rgba(6,8,14,.88), rgba(6,8,14,.58)); }
-.ovw-band b { display:block; font-size:19px; font-weight:800; color:#fff; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ovw-band span { display:block; font-size:11px; color:#9aa5c4; margin-top:2px; letter-spacing:.3px; }
+/* 用直接子代选择器，不然数字外层 .ovw-num 的 <span> 也会被下面那条「标签」规则改小 */
+.ovw-band > div > b { display:block; font-size:21px; font-weight:800; color:#fff; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ovw-band > div > span { display:block; font-size:10px; color:#9aa5c4; margin-top:3px; letter-spacing:.3px; }
+.ovw-form { display:flex; gap:3px; }
+.ovw-form i { width:10px; height:10px; border-radius:50%; display:inline-block; font-style:normal; }
+.ovw-form i.win { background:var(--good,#42d37c); } .ovw-form i.loss { background:var(--bad,#ff6b57); opacity:.7; }
 
 @media (max-width:760px) {
   .ovw-topnav { margin-top:36px; padding:0 8px; justify-content:space-between; }
   .ovw-topnav span { padding:6px 4px; font-size:11px; letter-spacing:0; }
   .ovw-matchup { left:0; right:0; top:auto; bottom:0; transform:none; width:auto; border-radius:18px 18px 0 0; }
-  .ovw-nameplate { bottom:auto; top:58px; left:0; right:0; max-width:none; text-align:center; padding:4px 6% 40px; background:linear-gradient(180deg, rgba(4,6,10,.55), rgba(4,6,10,0) 80%); }
+  .ovw-nameplate { bottom:auto; top:58px; left:0; right:0; max-width:none; text-align:center; padding:4px 6% 40px; background:linear-gradient(180deg, rgba(4,6,10,.55), rgba(4,6,10,0) 80%); border-radius:0; }
   .ovw-nameplate .tag { display:none; }
   .ovw-band { position:absolute; left:0; right:0; bottom:0; display:none; }
 }

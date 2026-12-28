@@ -76,10 +76,12 @@ export function renderDraftNight(app: App) {
     const t = s.teams[pick.tid];
     const canvas = h('canvas', { class: 'ovw-stage' }) as HTMLCanvasElement;
     const info = h('div', { class: 'dncall-overlay' },
-      h('div', { class: 'dncall-pick' }, '第 ', h('span', { class: 'ovw-num' }, String(pick.pick)), ' 顺位'),
-      h('h1', { class: 'dncall-team' }, `${t.city}${t.nick}`),
+      h('div', { class: 'dncall-top' },
+        h('div', { class: 'dncall-pick' }, h('span', { class: 'ovw-num' }, `第 ${pick.pick} 顺位`)),
+        h('h1', { class: 'dncall-team' }, `${t.city}${t.nick}`)),
       h('div', { class: 'dncall-name' }, p.name));
-    root.append(canvas, info, skipBtn());
+    const backdrop = h('div', { class: 'dncall-backdrop', style: { background: `linear-gradient(180deg, ${t.colors[0]}55, ${t.colors[0]}22 55%, transparent 85%)` } });
+    root.append(canvas, backdrop, info, skipBtn());
     let stage: HeroStage | null = null; let raf = 0; let last = performance.now(); let dead = false; let walkedIn = false; let t0 = 0; let endTimer = 0;
     const cx = COURT_L * 0.47, cy = HOOP_Y; const startX = cx - 5.5; const dur = 1.25; const hold = 8;
     const resize = () => {
@@ -99,7 +101,7 @@ export function renderDraftNight(app: App) {
       const elapsed = (now - t0) / 1000;
       if (elapsed < dur) { const k = elapsed / dur; const ek = 1 - (1 - k) * (1 - k); stage.setPos(startX + (cx - startX) * ek, cy); }
       else if (!walkedIn) {
-        walkedIn = true; stage.setPos(cx, cy); stage.setFace(-Math.PI * 0.75);
+        walkedIn = true; stage.setPos(cx, cy); stage.setFace(Math.PI);
         // 位置是整帧跳过去的，瞬时速度会被算得很大，姿势会像还在跑——真实设备上几帧（几十毫秒）就收敛掉了，
         // 这里直接用小步长连续推几十步模拟出同样的收敛，不必等渲染慢的设备再出好几个真实帧才站稳。
         for (let i = 0; i < 24; i++) stage.update(0.05, false);

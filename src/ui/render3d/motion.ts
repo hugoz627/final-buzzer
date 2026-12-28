@@ -6,7 +6,7 @@ import type { Athlete } from './athlete';
  * 运球、投篮、上篮、扣篮、防守、传球、抢断这些现成动作里没有的，在同一副骨架上用关键帧 + 两段骨骼 IK 做。
  * 坐标约定（root 空间）：x 前，y 上，z 右。
  */
-export type PoseMode = 'idle' | 'run' | 'defend' | 'dribble' | 'shoot' | 'finish' | 'jump' | 'pass' | 'swipe' | 'ft' | 'gather' | 'block' | 'board' | 'fall' | 'react';
+export type PoseMode = 'idle' | 'run' | 'defend' | 'dribble' | 'shoot' | 'finish' | 'jump' | 'pass' | 'swipe' | 'ft' | 'gather' | 'block' | 'board' | 'fall' | 'react' | 'hold';
 export interface PoseIn {
   dt: number; mode: PoseMode; speed: number; vFwd: number; vSide: number; dist: number; sprint: boolean; energy: number;
   meter: number; finishK: number; dunk: boolean; follow: number; passK: number; swipeK: number; land: number; jumpK: number;
@@ -240,6 +240,15 @@ export class Motion {
         for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(H * 0.2, H * 0.72, ZOF(i) * H * 0.065); hYaw[i] = ZOF(i) * Math.PI / 2; hRoll[i] = ZOF(i) * Math.PI / 2 * 0.0; hPitch[i] = 0.2; curl[i] = 0.8; }
         break;
       }
+      case 'hold': {
+        // 仅展示用（总览/选秀夜人像舞台）：和 gather 一样的双手对称抓球几何（已验证不会撑坏球衣网格），
+        // 只是整体往下、往一侧刚体平移到髋部高度，球不挡胸前号码
+        lean = 0.05;
+        const bx = H * 0.2, by = H * 0.68, bz = zs * H * 0.12;
+        ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
+        for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(bx, by, bz + ZOF(i) * H * 0.065); hYaw[i] = ZOF(i) * Math.PI / 2; hPitch[i] = 0.2; curl[i] = 0.8; }
+        break;
+      }
       case 'pass': {
         const k = Math.sin(clamp(p.passK, 0, 1) * Math.PI);
         lean = 0.08 + 0.05 * k; ballT = new THREE.Vector3(H * (0.2 + 0.3 * k), H * 0.72, 0); ps.ballOn = p.passK < 0.6;
@@ -376,7 +385,7 @@ export class Motion {
       }
     }
     // 原地站着/运球/持球时，现成的站姿动作两脚分得太开：用 IK 把两脚收到与肩同宽，轻微屈膝
-    if (!legsIK && p.speed < 0.35 && (p.mode === 'idle' || p.mode === 'run' || p.mode === 'dribble' || p.mode === 'gather' || p.mode === 'pass')) {
+    if (!legsIK && p.speed < 0.35 && (p.mode === 'idle' || p.mode === 'run' || p.mode === 'dribble' || p.mode === 'gather' || p.mode === 'pass' || p.mode === 'hold')) {
       legsIK = true; footRate = 12; crouch = 0.035 + (p.mode === 'dribble' ? 0.05 : 0); stance(0.035 * H, -0.03 * H, 0.012 * H);
     }
 

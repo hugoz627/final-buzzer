@@ -8,7 +8,11 @@ import { Motion, type PoseIn, type PoseMode, type PoseState } from './motion';
 import { FLOOR, makeFloorTexture } from './floortex';
 
 export type Quality = 'high' | 'medium' | 'low';
-export interface Draw3D { dt: number; time: number; ctlIds: Set<string>; passHint: string | null; netAnim: [number, number]; replay?: null }
+export interface Draw3D {
+  dt: number; time: number; ctlIds: Set<string>; passHint: string | null; netAnim: [number, number]; replay?: null;
+  /** 人像舞台专用：这些球员站定抱球展示，不是比赛里接球的瞬间姿势 */
+  heroHold?: Set<string>;
+}
 
 const SKINS = [0xf1c6a0, 0xe0a97c, 0xc68b5b, 0xa46a3f, 0x7d4b2a, 0x5a3520];
 const HAIRS = [0x15110f, 0x2a1d14, 0x0e0e12, 0x3a2a1a, 0x4a3320, 0x6b4a2b, 0x8a6a3a, 0x9a9a9a, 0x5a2a1a, 0x1c1c22];
@@ -81,9 +85,10 @@ export class Court3D {
   }
   /** 主场大厅/人物特写等静态展示场景：压暗整体灯光、收紧雾效，靠外部额外聚光灯打主体。 */
   setHeroMode(on: boolean) {
-    this.hemi.intensity = on ? 0.28 : 0.55; this.key.intensity = on ? 0.5 : 2.1;
-    for (const sp of this.spots) sp.intensity = on ? 60 : 520;
-    this.scene.fog = new THREE.Fog(0x05060b, on ? 6 : 26, on ? 11.5 : 70);
+    this.hemi.intensity = on ? 0.55 : 0.55; this.key.intensity = on ? 1.3 : 2.1;
+    for (const sp of this.spots) sp.intensity = on ? 280 : 520;
+    // 指数雾：近处清楚、队友那个距离明显发虚、再远的看台只是雾蒙蒙地看得出轮廓，不是纯黑一片
+    this.scene.fog = on ? new THREE.FogExp2(0x05060b, 0.062) : new THREE.Fog(0x05060b, 26, 70);
   }
 
   private buildArena() {
@@ -313,6 +318,7 @@ export class Court3D {
       else if (p.anim.pass > 0) mode = 'pass'; else if (p.anim.swipe > 0) mode = 'swipe';
       else if (p.stun > 0.3) mode = 'fall';
       else if (p.react > 0 && p.act === 'none') mode = 'react';
+      else if (holder && o.heroHold?.has(p.id)) mode = 'hold';
       else if (holder && g.phase === 'inbound') mode = 'gather'; else if (holder) mode = 'dribble';
       else if (shotInAir && Math.hypot((b.shot?.tx ?? hoopX(g, p.side)) - p.x, HOOP_Y - p.y) < 4.6) mode = 'board';
       else if (defending && sp < 5.2) mode = sp > 0.15 ? 'defend' : 'defend'; else mode = sp > 0.7 ? 'run' : 'idle';
