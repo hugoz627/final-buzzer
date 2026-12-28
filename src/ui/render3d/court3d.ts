@@ -361,6 +361,7 @@ export class Court3D {
     if (this.ballWorldOverride) { bx = this.ballWorldOverride.bx; by = this.ballWorldOverride.by; bz = this.ballWorldOverride.bz; }
     this.ball.position.set(bx, by, bz); this.ball.visible = by > -1;
     const mv = this.lastBallPos.distanceTo(this.ball.position); this.ball.rotation.z -= (this.ball.position.x - this.lastBallPos.x) * 5; this.ball.rotation.x += (this.ball.position.z - this.lastBallPos.z) * 5; void mv; this.lastBallPos.copy(this.ball.position);
+    this.ballShadow.visible = this.ball.visible;
     this.ballShadow.position.set(bx, 0.01, bz); const sk = Math.max(0.4, 1 - by * 0.12); this.ballShadow.scale.set(sk, sk, sk); (this.ballShadow.material as THREE.MeshBasicMaterial).opacity = this.renderer.shadowMap.enabled ? 0.0 : 0.28 * sk;
     // ---- 环 ----
     const ctlList = [...o.ctlIds].map((id) => this.players.get(id)).filter(Boolean) as PlayerView[];

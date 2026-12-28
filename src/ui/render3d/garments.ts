@@ -303,7 +303,11 @@ export function numberPanel(front: boolean, tt: TorsoTable, bones: THREE.Bone[])
       const u = i / segX; const x = (u - 0.5) * 2 * halfW;
       const arc = Math.sin(u * Math.PI) * 0.01;      // 浅弧度贴合胸腹曲面，不是死平面贴纸
       const z = zc + outDir * (0.008 + arc);
-      pos.push(x, y, z); uv.push(front ? u : 1 - u, 1 - j / segY); nor.push(0, 0, outDir);
+      // CanvasTexture 默认 flipY=true：v=1 对应画布图像第 0 行（图像顶部，字形的"头顶"），
+      // v=0 对应画布图像最后一行（图像底部，字形的"下巴"）。j 从 0（人体高度低处）到 segY（高处），
+      // 要让字形正着立在身上（高处=字形顶，低处=字形底），得是 v=j/segY，不是 1-j/segY——
+      // 之前这里反了，整个数字是上下颠倒的，"2" 倒过来看着像"5"，被误判成"左右镜像"。
+      pos.push(x, y, z); uv.push(front ? u : 1 - u, j / segY); nor.push(0, 0, outDir);
     }
   }
   for (let j = 0; j < segY; j++) for (let i = 0; i < segX; i++) {

@@ -38,15 +38,14 @@ export class HeroStage {
     const [m1, m2] = mates.map((m) => this.g.sides[0].court.find((l) => l.id === m.id)!);
     this.star = star; this.starHeight = star.h / 100; this.holdSet = new Set([star.id]);
     const cx = COURT_L * 0.47, cy = HOOP_Y;
-    // 面朝镜头、身体偏向对阵面板一侧（screen-right）转约 18 度——号码现在是贴合衣身的独立贴花面片，
-    // 不再靠加大转身角度来避免被衣服侧面裁切，转太多反而手机上显侧身、贴画面边缘
-    star.x = cx; star.y = cy; star.face = Math.PI + (18 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
-    // 不再抱球摆拍（手部网格在抱球姿势下拇指会穿模）：球改摆在脚边地板上当静物，球星改双手叉腰。
+    // 面朝镜头、身体偏向对阵面板一侧（screen-right）转约 28 度——手机上这个角度还是偏侧身，再转大一点
+    star.x = cx; star.y = cy; star.face = Math.PI + (28 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
+    // 不再抱球摆拍（手部网格在抱球姿势下拇指会穿模）：球星改自然下垂站姿。
     // ball.holder 仍然指向球星——'hold' 姿势判定和面朝镜头的朝向都依赖「holder===该球员」，
-    // 置空的话球星会掉回 idle 状态并转头去面朝球的方向，不再面朝镜头；球的实际显示位置
-    // 由 court.ballWorldOverride 直接接管，不受 holder 逻辑影响。
+    // 置空的话球星会掉回 idle 状态并转头去面朝球的方向，不再面朝镜头。
+    // 球本身藏到地板以下（不显示）：脚边地板摆放会被总览底部信息带盖住一半，直接去掉更干净。
     this.g.ball.holder = star;
-    this.court.ballWorldOverride = { bx: cx + 0.42, by: 0.121, bz: cy + 0.3 };
+    this.court.ballWorldOverride = { bx: cx, by: -5, bz: cy };
     // 队友摆在球星「身后」——镜头现在沿长边（x 方向）后退取景，所以纵深是 x，不是 y
     if (m1) { m1.x = cx + 7.6; m1.y = cy - 1.3; m1.face = Math.PI; }
     if (m2) { m2.x = cx + 8.6; m2.y = cy + 1.9; m2.face = Math.PI; }
@@ -112,7 +111,7 @@ export class HeroStage {
     const span = mode === 'bust' ? H * 0.26 : mode === 'half' ? H * 0.62 : H;
     // 'full'/'half' 把人物压低一点，头顶留一点空、脚（或腰）不贴底边；
     // 'bust' 整个往上提，露出头肩，下方给列表这类更高的浮层腾地方
-    const midY = mode === 'bust' ? H * 0.78 : mode === 'half' ? H * 0.60 : H * 0.58;
+    const midY = mode === 'bust' ? H * 0.78 : mode === 'half' ? H * 0.64 : H * 0.58;
     const d = span / (2 * fracV * Math.tan((fov * Math.PI) / 360));
     const camY = Math.max(0.75, midY - H * 0.22);
     const gx = focus?.x ?? this.star.x, gz = focus?.y ?? this.star.y;
