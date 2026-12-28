@@ -242,22 +242,17 @@ export class Motion {
       }
       case 'hold': {
         // 仅展示用（总览/选秀夜人像舞台）：挺直脊背、骨盆不前倾，重心放在惯用手同侧腿（支撑腿收窄居中，
-        // 另一条腿放松前伸外展）；单手把球夹在同侧髋部外侧，不挡胸前号码；另一只手不额外做 IK，
-        // 沿用待机动作自然下垂（避免像双手抓球那样在肩部网格上叠加应力，产生破绽）。
+        // 另一条腿放松前伸外展）；不再抱球（抱球姿势下拇指不在手指弯曲系统里，贴脸特写会穿模，
+        // 球改由上层摆在脚边地板上当静物）——双手叉腰，手贴在裤腰两侧，手指并拢。
         lean = 0.015; crouch = 0.03; legsIK = true; footRate = 10;
         footT[domI].set(-0.015 * H, fy, ZOF(domI) * (hipHalf + 0.018 * H));
         footT[oI].set(0.065 * H, fy, ZOF(oI) * (hipHalf + 0.07 * H));
-        const bx = H * 0.12, by = H * 0.56, bz = zs * H * 0.16;
-        ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
-        // 持球手：手不摆在球心（那样指尖会从球里穿出来），而是贴在球的外下方球面上，
-        // 像从外侧下方托住；手腕卷起，手指顺着球面弯曲（curl 调低一点，不是死死攥紧）
-        const BR = 0.115;
-        ikH[domI] = true; handT[domI].set(bx + zs * BR * 0.2, by - BR * 0.62, bz + zs * BR * 0.68);
-        hYaw[domI] = zs * Math.PI / 2 * 0.8; hPitch[domI] = 0.75; hRoll[domI] = zs * 0.3; curl[domI] = 0.58;
-        // 另一只手明确摆到身侧自然下垂：手腕放直、掌心转向朝大腿（不是沿用待机姿势「掌心朝下」的基准朝向，
-        // 那样看着像手掌按在桌面上）——用大幅 roll 把手从「掌心向下」转成「掌心向内」
-        ikH[oI] = true; handT[oI].set(H * 0.004, H * 0.365, ZOF(oI) * H * 0.125);
-        hYaw[oI] = ZOF(oI) * Math.PI / 2 * 0.1; hRoll[oI] = ZOF(oI) * Math.PI * 0.46; hPitch[oI] = -0.08; curl[oI] = 0.22;
+        // 两只手同样的叉腰姿势：掌心转向朝裤腰（大幅 roll，不是待机姿势「掌心向下」的基准朝向），
+        // 手指并拢不分开（curl 适中，不是松开也不是攥拳）
+        for (let i = 0; i < 2; i++) {
+          ikH[i] = true; handT[i].set(H * 0.02, H * 0.50, ZOF(i) * H * 0.135);
+          hYaw[i] = ZOF(i) * Math.PI / 2 * 0.12; hRoll[i] = ZOF(i) * Math.PI * 0.44; hPitch[i] = -0.06; curl[i] = 0.35;
+        }
         break;
       }
       case 'pass': {

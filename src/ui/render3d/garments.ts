@@ -159,8 +159,21 @@ export function jerseyPiece(src: THREE.BufferGeometry, bones: THREE.Bone[], tt: 
   };
   const legIdx = new Set(bones.map((b, i) => (/^(thigh_|calf_|foot_)/.test(b.name) ? i : -1)).filter((i) => i >= 0));
   const pel = idxOf(bones, 'pelvis');
-  const armMap = new Map<number, number>(); for (const sd of ['l', 'r']) armMap.set(idxOf(bones, 'upperarm_' + sd), idxOf(bones, 'clavicle_' + sd));
-  const reskin = (_v: VInfo, r: { si: number[]; sw: number[] }) => { for (let k = 0; k < 4; k++) { if (legIdx.has(r.si[k])) r.si[k] = pel; const m = armMap.get(r.si[k]); if (m !== undefined) r.si[k] = m; } };
+  // 腋下/袖口原来整段焊死在锁骨上（大臂骨权重 100% 转给锁骨），平时好看，但举手到极限（封盖/扣篮）
+  // 身体本身的蒙皮还跟着大臂转，衣服纹丝不动，两者对不上就会裂出一个洞（不是接缝裂纹，是真撕开）。
+  // 改成大臂骨留一部分权重（35%）跟手臂走，其余转给锁骨——袖口不会被拽成奇怪的锥形，又不至于完全不跟手。
+  const armIdx = new Map<number, number>(); for (const sd of ['l', 'r']) armIdx.set(idxOf(bones, 'upperarm_' + sd), idxOf(bones, 'clavicle_' + sd));
+  const ARM_KEEP = 0.35;
+  const reskin = (_v: VInfo, r: { si: number[]; sw: number[] }) => {
+    for (let k = 0; k < 4; k++) if (legIdx.has(r.si[k])) r.si[k] = pel;
+    for (let k = 0; k < 4; k++) {
+      const cl = armIdx.get(r.si[k]); if (cl === undefined) continue;
+      const give = r.sw[k] * (1 - ARM_KEEP); r.sw[k] -= give;
+      let slot = -1; for (let j = 0; j < 4; j++) if (r.si[j] === cl) { slot = j; break; }
+      if (slot < 0) for (let j = 0; j < 4; j++) if (r.sw[j] <= 1e-4 && j !== k) { slot = j; break; }
+      if (slot >= 0) { r.si[slot] = cl; r.sw[slot] += give; } else r.sw[k] += give;
+    }
+  };
   return {
     main: carve(src, bones, TORSO_DOM, [inner], shape, reskin),
     // 接缝边（inner==0）要和 main 完全共用同一批顶点/权重：把它放在第一刀上，在原始三角形上直接求根，
@@ -274,20 +287,39 @@ export function hideCovered(src: THREE.BufferGeometry, bones: THREE.Bone[], cove
   const g = src.clone(); g.setIndex(keep); return g;
 }
 
-/** 号码贴花：取球衣前胸/后背的三角形，平面投影 UV。 */
-export function numberDecal(jersey: THREE.BufferGeometry, front: boolean, bones: THREE.Bone[]): THREE.BufferGeometry {
-  const pos = jersey.attributes.position, idx = jersey.index!;
-  const keep: number[] = [];
-  for (let t = 0; t < idx.count; t += 3) {
-    let ok = true;
-    for (let k = 0; k < 3; k++) { const i = idx.getX(t + k); const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const nz = jersey.attributes.normal.getZ(i); if (!(Math.abs(x) < 0.15 && y > 1.12 && y < 1.40 && (front ? z > -0.02 && nz > 0.2 : z < -0.02 && nz < -0.2))) ok = false; }
-    if (ok) keep.push(idx.getX(t), idx.getX(t + 1), idx.getX(t + 2));
+/** 独立的号码贴花面片：原来直接在球衣曲面上选三角形投影 UV，低模三角形棱角会把数字边缘切成锯齿、
+ * 窄的地方甚至整块缺角（抬高转身角度也只能勉强避开，治标不治本）。改成单独做一块小弯曲面片，
+ * 按躯干该高度的宽度/前后轮廓弯曲、贴着球衣表面再往外偏移几毫米，UV 整张铺满，边缘干净，
+ * 完全不受人体网格分辨率或转身角度影响。 */
+export function numberPanel(front: boolean, tt: TorsoTable, bones: THREE.Bone[]): THREE.BufferGeometry {
+  const Y0 = 1.12, Y1 = 1.40, segX = 12, segY = 10;
+  const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= segY; j++) {
+    const y = Y0 + (Y1 - Y0) * (j / segY);
+    const halfW = Math.min(tt.w(y) * 0.85, 0.15);
+    const zc = front ? tt.zf(y) : tt.zb(y);
+    const outDir = front ? 1 : -1;
+    for (let i = 0; i <= segX; i++) {
+      const u = i / segX; const x = (u - 0.5) * 2 * halfW;
+      const arc = Math.sin(u * Math.PI) * 0.01;      // 浅弧度贴合胸腹曲面，不是死平面贴纸
+      const z = zc + outDir * (0.008 + arc);
+      pos.push(x, y, z); uv.push(front ? u : 1 - u, 1 - j / segY); nor.push(0, 0, outDir);
+    }
   }
-  const g = jersey.clone(); g.setIndex(keep);
-  const P = g.attributes.position, UV = g.attributes.uv;
-  for (let i = 0; i < P.count; i++) UV.setXY(i, 0.5 + (front ? 1 : -1) * P.getX(i) / 0.30, (P.getY(i) - 1.08) / 0.36);
+  for (let j = 0; j < segY; j++) for (let i = 0; i < segX; i++) {
+    const a = j * (segX + 1) + i, b = a + 1, c = a + segX + 1, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
   // 号码刚性绑在胸椎上：背心随呼吸/摆臂变形时，号码不被拉歪
-  const sp = idxOf(bones, 'spine_02'); const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
-  for (let i = 0; i < SI.count; i++) { SI.setXYZW(i, sp, 0, 0, 0); SW.setXYZW(i, 1, 0, 0, 0); }
+  const sp = idxOf(bones, 'spine_02'); const n = pos.length / 3;
+  const SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { SI[i * 4] = sp; SW[i * 4] = 1; }
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
   return g;
 }

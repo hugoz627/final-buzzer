@@ -87,8 +87,9 @@ export function renderOverviewSample(app: App) {
     const r = canvas.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
     stage?.resize(r.width, r.height);
     const aspect = r.width / r.height; const mode = aspect < 0.9 ? 'half' : 'full';
-    // 手机半身构图也给一点侧偏（不是 0），不然正对镜头反而显侧身，号码被转没了
-    stage?.applyFrame(aspect, mode, mode === 'half' ? -0.4 : -1);
+    // 人物居中（侧偏=0）：转身角度已经减到 18 度，不需要再靠镜头侧偏去迁就号码可见度，
+    // 侧偏会把人推向画面一侧——之前加了侧偏反而显侧身、贴到边缘
+    stage?.applyFrame(aspect, mode, mode === 'half' ? 0 : -1);
   };
   const ro = new ResizeObserver(resize); ro.observe(canvas);
   const frame = (now: number) => {

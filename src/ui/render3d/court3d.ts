@@ -357,6 +357,8 @@ export class Court3D {
     const holder = b.holder; let bx = b.x, by = Math.max(0.121, b.z), bz = b.y;
     if (holder) { const pv = this.players.get(holder.id); if (pv && pv.ps.ballOn) { const w = pv.rig.root.localToWorld(pv.ps.ball.clone()); bx = w.x; by = Math.max(0.121, w.y); bz = w.z; } else { bx = holder.x + holder.fx * 0.35; bz = holder.y + holder.fy * 0.35; by = 0.9; } }
     else if (b.mode === 'dead' && !holder) { by = -5; }
+    // 人像舞台静物球（不在任何人手里，摆在地上）：覆盖掉上面按 holder/b.mode 算出来的位置
+    if (this.ballWorldOverride) { bx = this.ballWorldOverride.bx; by = this.ballWorldOverride.by; bz = this.ballWorldOverride.bz; }
     this.ball.position.set(bx, by, bz); this.ball.visible = by > -1;
     const mv = this.lastBallPos.distanceTo(this.ball.position); this.ball.rotation.z -= (this.ball.position.x - this.lastBallPos.x) * 5; this.ball.rotation.x += (this.ball.position.z - this.lastBallPos.z) * 5; void mv; this.lastBallPos.copy(this.ball.position);
     this.ballShadow.position.set(bx, 0.01, bz); const sk = Math.max(0.4, 1 - by * 0.12); this.ballShadow.scale.set(sk, sk, sk); (this.ballShadow.material as THREE.MeshBasicMaterial).opacity = this.renderer.shadowMap.enabled ? 0.0 : 0.28 * sk;
@@ -389,6 +391,8 @@ export class Court3D {
 
   /** 调试/回放用：覆盖镜头 */
   camOverride: { px: number; py: number; pz: number; lx: number; ly: number; lz: number; fov?: number } | null = null;
+  /** 人像舞台：球不在任何人手里，直接摆在地上当静物（world 坐标，three.js 轴序 x/y/z） */
+  ballWorldOverride: { bx: number; by: number; bz: number } | null = null;
   /** 受控球员被镜头裁到画面外时的指向提示（屏幕角度 + 与球的世界距离），供 Hud 画边缘箭头 */
   ctlOffscreen: { ang: number; dist: number } | null = null;
   private updateCamera(g: LiveGame, dt: number, ctlIds: Set<string>) {

@@ -70,6 +70,14 @@ function svgPath(d: string, fill: string, stroke?: string): string {
   return `<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="1.6"` : ''}/>`;
 }
 
+function luminance(hex: string): number {
+  const h = hex.replace('#', ''); const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** 没做专属队标的球队用「圆底+缩写」兜底：字色按底色对比度自动选黑/白，不能固定用副色
+ * （副色也可能和底色一样深，比如北陵野牛深蓝底配黑字，根本看不清）。 */
+function textOn(bg: string): string { return luminance(bg) > 0.5 ? '#14161c' : '#ffffff'; }
+
 /** 生成队标 SVG 字符串，仅用于 dev-only 静态预览页（不接触用户文本）。正式界面用 crestEl。 */
 export function crestSvg(abbr: string, colors: [string, string], size: number, name?: string): string {
   const [primary, secondary] = colors;
@@ -79,7 +87,7 @@ export function crestSvg(abbr: string, colors: [string, string], size: number, n
     return (
       `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">` +
       `<circle cx="32" cy="32" r="30" fill="${primary}"/>` +
-      `<text x="32" y="39" text-anchor="middle" font-size="22" font-weight="700" fill="${secondary}" font-family="system-ui,sans-serif">${label}</text>` +
+      `<text x="32" y="39" text-anchor="middle" font-size="22" font-weight="700" fill="${textOn(primary)}" font-family="system-ui,sans-serif">${label}</text>` +
       `</svg>`
     );
   }
@@ -109,7 +117,7 @@ export function crestEl(abbr: string, colors: [string, string], size: number, na
   };
   if (!def) {
     const circle = document.createElementNS(SVG_NS, 'circle'); circle.setAttribute('cx', '32'); circle.setAttribute('cy', '32'); circle.setAttribute('r', '30'); circle.setAttribute('fill', primary);
-    const text = document.createElementNS(SVG_NS, 'text'); text.setAttribute('x', '32'); text.setAttribute('y', '39'); text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '22'); text.setAttribute('font-weight', '700'); text.setAttribute('fill', secondary); text.setAttribute('font-family', 'system-ui,sans-serif');
+    const text = document.createElementNS(SVG_NS, 'text'); text.setAttribute('x', '32'); text.setAttribute('y', '39'); text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '22'); text.setAttribute('font-weight', '700'); text.setAttribute('fill', textOn(primary)); text.setAttribute('font-family', 'system-ui,sans-serif');
     text.textContent = (name ?? abbr).slice(0, 2);
     svg.append(circle, text); return svg;
   }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import glbUrl from './assets/athlete.glb?url';
-import { carve as _carve, coversFoot, hideCovered, jerseyPiece, numberDecal, shoeGeometry, shortsPiece, socksPiece, subdivide, torsoTable, type Piece } from './garments';
+import { carve as _carve, coversFoot, hideCovered, jerseyPiece, numberPanel, shoeGeometry, shortsPiece, socksPiece, subdivide, torsoTable, type Piece } from './garments';
 void _carve;
 
 /**
@@ -56,13 +56,13 @@ export interface Athlete {
 const numTexCache = new Map<string, THREE.CanvasTexture>();
 function numberTexture(n: number, fg: string, edge: string): THREE.CanvasTexture {
   const key = `${n}|${fg}|${edge}`; const hit = numTexCache.get(key); if (hit) return hit;
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d')!;
+  const W = 512; const cv = document.createElement('canvas'); cv.width = W; cv.height = W; const c = cv.getContext('2d')!;
   const s = String(n);
-  // 两位数在 128px 画布上用和个位数一样大的字号会顶到边甚至溢出（92px 的 Arial Black 两位数能有 130+px 宽）；
-  // 按位数缩小字号，留出描边的余量，不然身体一转、衣服一弯，最外侧的笔画就会被裁掉一截。
-  const size = s.length > 1 ? 70 : 92;
+  // 两位数字号比个位数小一档，留出描边的余量；画布提到 512px，数字本身现在画在独立的平面贴花上
+  // （不再投影到球衣曲面），这里的分辨率只影响清晰度，不会再有边缘被网格棱角切掉的问题。
+  const size = s.length > 1 ? 280 : 368;
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
-  c.lineWidth = s.length > 1 ? 7 : 10; c.strokeStyle = edge; c.strokeText(s, 64, 68); c.fillStyle = fg; c.fillText(s, 64, 68);
+  c.lineWidth = s.length > 1 ? 28 : 40; c.strokeStyle = edge; c.strokeText(s, W / 2, W / 2 + 16); c.fillStyle = fg; c.fillText(s, W / 2, W / 2 + 16);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; numTexCache.set(key, t); return t;
 }
 
@@ -89,7 +89,7 @@ function garmentSet(asset: AthleteAsset, body: THREE.SkinnedMesh, bones: THREE.B
   const bg = body.geometry; const tt = torsoTable(bg, bones);
   const fine = subdivide(bg);                      // 裁衣服用细分过的网格，边缘更平滑
   const jersey = jerseyPiece(fine, bones, tt), shorts = shortsPiece(fine, bones), socks = socksPiece(fine, bones);
-  g = { jersey, shorts, socks, bodyGeo: hideCovered(bg, bones, [jersey.covers, shorts.covers, socks.covers, coversFoot]), numF: numberDecal(jersey.main, true, bones), numB: numberDecal(jersey.main, false, bones) };
+  g = { jersey, shorts, socks, bodyGeo: hideCovered(bg, bones, [jersey.covers, shorts.covers, socks.covers, coversFoot]), numF: numberPanel(true, tt, bones), numB: numberPanel(false, tt, bones) };
   garmentCache.set(asset, g); return g;
 }
 
@@ -179,7 +179,7 @@ export function buildAthlete(asset: AthleteAsset, spec: AthleteSpec): Athlete {
   const jl = lum(spec.jersey), tl = lum(spec.trim);
   const numFg = Math.abs(jl - tl) > 0.25 ? '#' + new THREE.Color(spec.trim).getHexString() : jl > 0.5 ? '#14161c' : '#ffffff';
   const numEdge = lum(parseInt(numFg.slice(1), 16)) > 0.5 ? '#14161c' : '#ffffff';
-  const decMat = () => new THREE.MeshStandardMaterial({ map: numberTexture(spec.number, numFg, numEdge), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  const decMat = () => new THREE.MeshStandardMaterial({ map: numberTexture(spec.number, numFg, numEdge), transparent: true, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
   if (gs.numF.index!.count > 0) mk(gs.numF, decMat(), 'numF');
   if (gs.numB.index!.count > 0) mk(gs.numB, decMat(), 'numB');
 
