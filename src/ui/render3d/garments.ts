@@ -163,7 +163,7 @@ export function jerseyPiece(src: THREE.BufferGeometry, bones: THREE.Bone[], tt: 
   // 身体本身的蒙皮还跟着大臂转，衣服纹丝不动，两者对不上就会裂出一个洞（不是接缝裂纹，是真撕开）。
   // 改成大臂骨留一部分权重（35%）跟手臂走，其余转给锁骨——袖口不会被拽成奇怪的锥形，又不至于完全不跟手。
   const armIdx = new Map<number, number>(); for (const sd of ['l', 'r']) armIdx.set(idxOf(bones, 'upperarm_' + sd), idxOf(bones, 'clavicle_' + sd));
-  const ARM_KEEP = 0.35;
+  const ARM_KEEP = 0.6;
   const reskin = (_v: VInfo, r: { si: number[]; sw: number[] }) => {
     for (let k = 0; k < 4; k++) if (legIdx.has(r.si[k])) r.si[k] = pel;
     for (let k = 0; k < 4; k++) {
@@ -180,7 +180,7 @@ export function jerseyPiece(src: THREE.BufferGeometry, bones: THREE.Bone[], tt: 
     // 不先被 body 这一刀切过——不然滚边很窄时（armholeX 的 BAND 比网格边长还小）两刀会在同一个三角形里
     // 交叉切，各自二分出来的接缝点和权重就对不上，抬手臂一拉就裂出缝隙。
     trim: carve(src, bones, TORSO_DOM, [(v) => -inner(v), body], shapeTrim, reskin),
-    covers: (v) => TORSO_DOM(v) && body(v) > 0.006,
+    covers: (v) => TORSO_DOM(v) && body(v) > 0.03,
   };
 }
 
@@ -302,7 +302,11 @@ export function numberPanel(front: boolean, tt: TorsoTable, bones: THREE.Bone[])
     for (let i = 0; i <= segX; i++) {
       const u = i / segX; const x = (u - 0.5) * 2 * halfW;
       const arc = Math.sin(u * Math.PI) * 0.01;      // 浅弧度贴合胸腹曲面，不是死平面贴纸
-      const z = zc + outDir * (0.008 + arc);
+      // 贴花整体再外扩几毫米（原先 0.008 太贴身，胸口上沿一带会被身体网格本身盖住一点）；
+      // 越靠上（锁骨方向，y 越接近 Y1）胸腔收得越快，额外再加一点，不然"2""9"这类数字的上沿
+      // 还是会被身体网格吃掉一点
+      const topExtra = sstep(1.25, Y1, y) * 0.012;
+      const z = zc + outDir * (0.016 + arc + topExtra);
       // CanvasTexture 默认 flipY=true：v=1 对应画布图像第 0 行（图像顶部，字形的"头顶"），
       // v=0 对应画布图像最后一行（图像底部，字形的"下巴"）。j 从 0（人体高度低处）到 segY（高处），
       // 要让字形正着立在身上（高处=字形顶，低处=字形底），得是 v=j/segY，不是 1-j/segY——

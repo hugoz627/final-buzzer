@@ -179,7 +179,9 @@ export function buildAthlete(asset: AthleteAsset, spec: AthleteSpec): Athlete {
   const jl = lum(spec.jersey), tl = lum(spec.trim);
   const numFg = Math.abs(jl - tl) > 0.25 ? '#' + new THREE.Color(spec.trim).getHexString() : jl > 0.5 ? '#14161c' : '#ffffff';
   const numEdge = lum(parseInt(numFg.slice(1), 16)) > 0.5 ? '#14161c' : '#ffffff';
-  const decMat = () => new THREE.MeshStandardMaterial({ map: numberTexture(spec.number, numFg, numEdge), transparent: true, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  // 加一点自发光（跟着字色走，不是纯白光），比赛内灯光弱的角度/低画质下号码也不会显得发暗发灰——
+  // 自发光不受场景光照强弱影响，是稳定的下限亮度，不是靠调大灯光去补
+  const decMat = () => new THREE.MeshStandardMaterial({ map: numberTexture(spec.number, numFg, numEdge), transparent: true, roughness: 0.8, side: THREE.DoubleSide, emissive: new THREE.Color(numFg), emissiveIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
   if (gs.numF.index!.count > 0) mk(gs.numF, decMat(), 'numF');
   if (gs.numB.index!.count > 0) mk(gs.numB, decMat(), 'numB');
 

@@ -38,8 +38,9 @@ export class HeroStage {
     const [m1, m2] = mates.map((m) => this.g.sides[0].court.find((l) => l.id === m.id)!);
     this.star = star; this.starHeight = star.h / 100; this.holdSet = new Set([star.id]);
     const cx = COURT_L * 0.47, cy = HOOP_Y;
-    // 面朝镜头、身体偏向对阵面板一侧（screen-right）转约 28 度——手机上这个角度还是偏侧身，再转大一点
-    star.x = cx; star.y = cy; star.face = Math.PI + (28 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
+    // 面朝镜头、胸口朝镜头偏转约 15 度——18→28 度试过是越转越侧身（偏移方向和角度都调错了），
+    // 调小回 15 度，胸前号码两位都正面朝前
+    star.x = cx; star.y = cy; star.face = Math.PI + (15 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
     // 不再抱球摆拍（手部网格在抱球姿势下拇指会穿模）：球星改自然下垂站姿。
     // ball.holder 仍然指向球星——'hold' 姿势判定和面朝镜头的朝向都依赖「holder===该球员」，
     // 置空的话球星会掉回 idle 状态并转头去面朝球的方向，不再面朝镜头。
