@@ -7,6 +7,8 @@ async function enterGame(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: '亲自上场' }).click();
   await page.getByRole('button', { name: '开赛' }).click();
   await page.waitForSelector('.play-canvas');
+  const skipTutorial = page.getByRole('button', { name: '跳过教学' });
+  if (await skipTutorial.isVisible().catch(() => false)) await skipTutorial.click();   // 第一次「亲自上场」会先过一遍简短教学
 }
 
 test('亲自上场：键盘移动、投篮、暂停菜单', async ({ page }, info) => {
@@ -62,6 +64,8 @@ test('手机竖屏：经营界面可用，比赛提示横屏', async ({ page }, 
   await page.locator('.tab', { hasText: '总览' }).click();
   await page.getByRole('button', { name: '亲自上场' }).click();
   await page.getByRole('button', { name: '开赛' }).click();
+  const skipTutorial = page.getByRole('button', { name: '跳过教学' });
+  if (await skipTutorial.isVisible().catch(() => false)) await skipTutorial.click();   // 第一次「亲自上场」会先过一遍简短教学
   await page.getByRole('button', { name: '开始比赛' }).click();
   await expect(page.locator('.portrait-tip')).toBeVisible();
   await shot(page, 'phone-portrait-play');

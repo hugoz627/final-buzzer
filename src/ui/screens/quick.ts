@@ -43,7 +43,11 @@ export function renderQuickGame(app: App) {
     const players = s.teams[a].roster.map((id) => s.players[id]).sort((x, y) => y.r.fin + y.r.thr + y.r.hnd - (x.r.fin + x.r.thr + x.r.hnd));
     const g = createLive({ home: liveTeamIn(s, a, true), away: liveTeamIn(s, b), seed: fixed ?? (Date.now() >>> 0), rules: { quarterSec: prefs.quarterMin * 60, difficulty: prefs.difficulty, shotAssist: prefs.shotAssist, autoDefense: prefs.autoDefense, slowdown: prefs.slowdown }, control: mode === 'play' ? { side: 0, mode: ctl, pid: players[0].id } : null });
     clear(app.root);
-    const stop = mountPlay(app.root, { g, mode, ctlSide: mode === 'play' ? 0 : null, userSide: 0, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title: '快速比赛', onExit: () => { stop(); app.go('quick'); } });
+    const stop = mountPlay(app.root, {
+      g, mode, ctlSide: mode === 'play' ? 0 : null, userSide: 0, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title: '快速比赛',
+      tutorial: mode === 'play' && !app.prefs.seenPlayTutorial, onTutorialSeen: () => { app.prefs.seenPlayTutorial = true; app.savePrefs(); },
+      onExit: () => { stop(); app.go('quick'); },
+    });
   }
   draw();
   app.root.appendChild(h('div', { class: 'screen' }, h('div', { style: { maxWidth: '900px', margin: '0 auto', padding: '14px' } }, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => app.go('title') }, '← 返回'), h('h2', { style: { margin: 0 } }, '快速比赛')), body)));

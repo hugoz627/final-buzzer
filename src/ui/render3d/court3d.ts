@@ -253,6 +253,11 @@ export class Court3D {
     v = { rig, mo, ps: mo.ps, yaw: p.side === 0 ? 0 : Math.PI, lastX: p.x, lastZ: p.y, ring: null, init: false, vx: 0, vz: 0 };
     this.players.set(p.id, v); return v;
   }
+  /** 运球花式轮换：大多数时间普通拍球，偶尔切到背后/胯下增加变化，被盯防逼近时不强求（由调用方决定是否采用）。 */
+  private dribStyleFor(hashV: number, t: number): 0 | 1 | 2 | 3 {
+    const cyc = Math.floor((t + (hashV % 100) / 10) / 2.6) % 5;
+    return cyc === 0 ? 2 : cyc === 1 ? 3 : 0;
+  }
   liftOf(p: LP): number {
     if (p.act === 'finish') { const u = Math.min(1, p.actT / Math.max(0.1, p.actDur)); return Math.max(0, Math.sin(Math.PI * Math.max(0, (u - 0.28) / 0.72))) * (p.shotKind === 'dunk' ? 0.95 : 0.62); }
     if (p.act === 'shoot') return p.meter > 0.78 ? Math.min(1, (p.meter - 0.78) / 0.2) * 0.3 : 0;
@@ -301,16 +306,23 @@ export class Court3D {
       if (v.init) { v.vx += (vx - v.vx) * (1 - Math.exp(-14 * dt)); v.vz += (vz - v.vz) * (1 - Math.exp(-14 * dt)); } else { v.vx = p.vx; v.vz = p.vy; v.init = true; }
       const sp = Math.hypot(v.vx, v.vz);
       const holder = b.holder === p; const defending = g.off !== p.side;
+      const shotInAir = b.mode === 'shot';
       let mode: PoseMode = 'idle';
       if (p.act === 'finish') mode = 'finish'; else if (p.act === 'shoot') mode = 'shoot'; else if (p.act === 'ft' || (g.ft && g.ft.shooter === p)) mode = 'ft'; else if (p.anim.follow > 0) mode = 'shoot';
-      else if (p.jumpT > 0) mode = 'jump'; else if (p.anim.pass > 0) mode = 'pass'; else if (p.anim.swipe > 0) mode = 'swipe';
+      else if (p.jumpT > 0) mode = defending && shotInAir ? 'block' : 'jump';
+      else if (p.anim.pass > 0) mode = 'pass'; else if (p.anim.swipe > 0) mode = 'swipe';
+      else if (p.stun > 0.3) mode = 'fall';
+      else if (p.react > 0 && p.act === 'none') mode = 'react';
       else if (holder && g.phase === 'inbound') mode = 'gather'; else if (holder) mode = 'dribble';
+      else if (shotInAir && Math.hypot((b.shot?.tx ?? hoopX(g, p.side)) - p.x, HOOP_Y - p.y) < 4.6) mode = 'board';
       else if (defending && sp < 5.2) mode = sp > 0.15 ? 'defend' : 'defend'; else mode = sp > 0.7 ? 'run' : 'idle';
       if (g.phase === 'ft' && !(g.ft && g.ft.shooter === p)) mode = 'idle';
       // 朝向
       const hx = hoopX(g, p.side);
       let tx = Math.cos(p.face), tz = Math.sin(p.face); let rate = 9;
       if (mode === 'shoot' || mode === 'finish' || mode === 'ft') { tx = hx - p.x; tz = HOOP_Y - p.y; rate = 18; }
+      else if (mode === 'block') { const hold = b.holder ?? { x: b.x, y: b.y }; tx = hold.x - p.x; tz = hold.y - p.y; rate = 20; }
+      else if (mode === 'board') { const rx = b.shot?.tx ?? hx; tx = rx - p.x; tz = HOOP_Y - p.y; rate = 8; }
       else if (mode === 'defend' || (defending && sp < 1.2)) { const hold = b.holder ?? { x: b.x, y: b.y }; tx = hold.x - p.x; tz = hold.y - p.y; rate = 11; }
       else if (mode === 'idle' && !defending) { tx = (b.holder ?? { x: b.x, y: b.y }).x - p.x; tz = (b.holder ?? { x: b.x, y: b.y }).y - p.y; rate = 6; }
       else if (sp > 0.8) { tx = v.vx; tz = v.vz; rate = 12; }
@@ -319,11 +331,14 @@ export class Court3D {
       const dp = this.disp.get(p.id)!; v.rig.root.position.set(dp.x, this.liftOf(p), dp.z); v.rig.root.rotation.set(0, v.yaw, 0); v.rig.root.updateMatrixWorld(true);
       const fx = Math.cos(-v.yaw), fz = Math.sin(-v.yaw);
       const vFwd = v.vx * fx + v.vz * fz, vSide = (v.vx * -fz + v.vz * fx);
+      const contested = mode === 'shoot' && p.mark ? Math.max(0, Math.min(1, 1 - (Math.hypot(p.mark.x - p.x, p.mark.y - p.y) - 0.6) / 2.0)) : 0;
+      const dribStyle: 0 | 1 | 2 | 3 = mode === 'dribble' ? (p.burst > 0 ? 1 : this.dribStyleFor(hash(p.id), t)) : 0;
       const pin: PoseIn = {
         dt, mode, speed: sp, vFwd, vSide, dist: Math.hypot(dp.x - (v.rig.root.userData.px ?? dp.x), dp.z - (v.rig.root.userData.pz ?? dp.z)), sprint: p.intent.sprint, energy: p.energy,
         meter: g.ft && g.ft.shooter === p ? g.ft.meter : p.act === 'shoot' ? p.meter : p.anim.follow > 0 ? 1.1 : 0,
         finishK: p.act === 'finish' ? p.actT / Math.max(0.1, p.actDur) : 0, dunk: p.shotKind === 'dunk', follow: p.anim.follow, passK: 1 - p.anim.pass / 0.3, swipeK: 1 - p.anim.swipe / 0.3, land: p.anim.land / 0.25,
-        jumpK: 0, holder, time: t, callPass: p.ai.wantT > 0 || p.intent.callPass, stunned: p.stun > 0, handUp: defending && p.mark && Math.hypot(p.mark.x - p.x, p.mark.y - p.y) < 2.2 ? 1 : 0,
+        jumpK: p.jumpT > 0 ? Math.max(0, Math.min(1, 1 - p.jumpT / 0.52)) : 0, holder, time: t, callPass: p.ai.wantT > 0 || p.intent.callPass, stunned: p.stun > 0, handUp: defending && p.mark && Math.hypot(p.mark.x - p.x, p.mark.y - p.y) < 2.2 ? 1 : 0,
+        contested, dribStyle, reactK: p.react > 0 ? Math.min(1, p.react / 0.7) : 0, reactKind: p.reactKind === 'cheer' ? 'cheer' : 'sad',
       };
       v.rig.root.userData.px = dp.x; v.rig.root.userData.pz = dp.z;
       // 朝向球的头部转动

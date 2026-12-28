@@ -15,6 +15,8 @@ export interface PlayOpts {
   g: LiveGame; mode: 'play' | 'coach' | 'watch'; ctlSide: 0 | 1 | null; audio: AudioSink; touch: boolean;
   userSide: 0 | 1; career?: boolean; quality?: Quality; title?: string; onExit: (finished: boolean) => void;
   onTip?: () => void;
+  /** 是否还没看过「亲自上场」教学（只在第一次开打时显示一遍） */
+  tutorial?: boolean; onTutorialSeen?: () => void;
 }
 
 const fmtTime = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
@@ -95,6 +97,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
   refreshTop();
 
   function introView() {
+    if (o.mode === 'play' && o.tutorial) { tutorialView(0); return; }
     const a = g.sides[0].team, b = g.sides[1].team;
     const hint = o.mode === 'play'
       ? (o.touch ? '左侧摇杆移动；右侧按键：投篮（按住蓄力，在绿区松开）· 传球 · 变向 · 冲刺' : 'WASD / 方向键移动 · Shift 冲刺 · J 或空格 投篮（按住蓄力，绿区松开）· K 传球/抢断 · L 变向 · Q 切换球员 · T 暂停 · Esc 菜单')
@@ -107,6 +110,24 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
       h('p', { class: 'muted' }, o.title ?? ''),
       h('p', { class: 'hint' }, hint),
       btn('开始比赛', () => { o.audio.unlock(); o.audio.play('whistle'); startRun(); }, 'primary big')));
+  }
+  // 第一次「亲自上场」前的简短教学：移动→投篮→传球/抢断/切换，3 步，可跳过
+  const TUTORIAL_STEPS: { title: string; body: string }[] = [
+    { title: '移动', body: o.touch ? '左侧摇杆推动方向，松开摇杆就停下来。' : '用 WASD 或方向键移动；按住 Shift 冲刺（消耗体力）。' },
+    { title: '投篮', body: o.touch ? '按住右下角「投篮」键蓄力，进度条到绿区时松手最准。' : '按住 J 或空格蓄力，进度条到绿区时松手最准；蓄力太久或太短都会偏。' },
+    { title: '传球 / 抢断 / 切换球员', body: o.touch ? '其余按键依次是传球、抢断（没球时）、变向、切换球员。' : 'K 传球给队友（没球时变抢断）· L 变向晃防守 · Q 切换到离球最近的队友。' },
+  ];
+  function tutorialView(step: number) {
+    const s = TUTORIAL_STEPS[step]; const last = step === TUTORIAL_STEPS.length - 1;
+    const skip = () => { o.onTutorialSeen?.(); o.tutorial = false; introView(); };
+    setOverlay(h('div', { class: 'card intro' },
+      h('h3', null, `上场教学 ${step + 1}/${TUTORIAL_STEPS.length}`),
+      h('h4', null, s.title), h('p', { class: 'hint' }, s.body),
+      h('div', { class: 'row' },
+        btn('跳过教学', skip),
+        btn(last ? '开始比赛' : '下一步', () => {
+          if (last) { o.onTutorialSeen?.(); o.audio.unlock(); o.audio.play('whistle'); startRun(); } else tutorialView(step + 1);
+        }, 'primary big'))));
   }
   function startRun() { setOverlay(); state = 'run'; resumePlay(g); }
 

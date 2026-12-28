@@ -7,7 +7,7 @@ import { Motion, type PoseIn } from './motion';
 
 /** 单个球员的 3D 预览（生涯球员创建页用）：站姿，可转动，改外貌实时更新。 */
 export interface PreviewInput { look: Look; pos: Pos; height: number; strong: number; number: number; jersey: number; trim: number }
-const IDLE: PoseIn = { dt: 1 / 60, mode: 'idle', speed: 0, vFwd: 0, vSide: 0, dist: 0, sprint: false, energy: 1, meter: 0, finishK: 0, dunk: false, follow: 0, passK: 0, swipeK: 0, land: 0, jumpK: 0, holder: false, time: 0, callPass: false, stunned: false, handUp: 0 };
+const IDLE: PoseIn = { dt: 1 / 60, mode: 'idle', speed: 0, vFwd: 0, vSide: 0, dist: 0, sprint: false, energy: 1, meter: 0, finishK: 0, dunk: false, follow: 0, passK: 0, swipeK: 0, land: 0, jumpK: 0, holder: false, time: 0, callPass: false, stunned: false, handUp: 0, contested: 0, dribStyle: 0, reactK: 0, reactKind: 'cheer' };
 
 export class AthletePreview {
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);

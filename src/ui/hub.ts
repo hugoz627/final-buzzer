@@ -259,6 +259,7 @@ function startLive(ctx: HubCtx, mode: 'play' | 'coach', ctl: 'team' | 'single', 
   clear(app.root);
   const stop = mountPlay(app.root, {
     g, mode, ctlSide: mode === 'play' ? userSide : null, userSide, career: !!s.career, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title,
+    tutorial: mode === 'play' && !app.prefs.seenPlayTutorial, onTutorialSeen: () => { app.prefs.seenPlayTutorial = true; app.savePrefs(); },
     onExit: (finished) => {
       stop();
       if (finished) {

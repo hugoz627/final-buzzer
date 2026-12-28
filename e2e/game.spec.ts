@@ -106,6 +106,8 @@ test('生涯球员：创建新秀 → 选秀 → 进入他的第一个赛季 →
   if (await play.count()) {
     await play.click(); await page.getByRole('button', { name: '开赛' }).click();
     await page.waitForFunction(() => (window as unknown as { __fb?: { g: { sides: { ctlMode: string }[] } } }).__fb?.g.sides.some((x) => x.ctlMode === 'single'), null, { timeout: 120_000 });
+    const skipTutorial = page.getByRole('button', { name: '跳过教学' });
+    if (await skipTutorial.isVisible().catch(() => false)) await skipTutorial.click();   // 第一次「亲自上场」会先过一遍简短教学
     await page.getByRole('button', { name: '开始比赛' }).click();
     await page.waitForTimeout(400);
     await page.locator('.pause-btn').click();

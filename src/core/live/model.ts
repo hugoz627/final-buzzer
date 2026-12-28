@@ -31,6 +31,8 @@ export interface LP {
   pm: number; sub: boolean; face: number; stride: number;
   spotX: number; spotY: number;
   anim: { follow: number; pass: number; swipe: number; land: number };
+  /** 纯展示用：进球/抢断后短暂庆祝，丢球/被断/投丢后短暂沮丧；不影响任何判定 */
+  react: number; reactKind: 'cheer' | 'sad';
 }
 
 export interface SideTeam {

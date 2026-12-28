@@ -17,7 +17,7 @@ import { renderCareerNew } from './screens/career-new';
 import { renderDraftNight } from './screens/draftnight';
 import { renderOverviewSample } from './screens/overview-sample';
 
-export interface Prefs { quality: 'high' | 'medium' | 'low'; muted: boolean; ctlMode: 'team' | 'single'; shotAssist: boolean; autoDefense: boolean; slowdown: boolean; quarterMin: number; difficulty: 'easy' | 'normal' | 'hard' }
+export interface Prefs { quality: 'high' | 'medium' | 'low'; muted: boolean; ctlMode: 'team' | 'single'; shotAssist: boolean; autoDefense: boolean; slowdown: boolean; quarterMin: number; difficulty: 'easy' | 'normal' | 'hard'; seenPlayTutorial?: boolean }
 export interface App {
   root: HTMLElement; store: KeyValueStore; audio: AudioSink; touch: boolean;
   save: GameSave | null; slot: SlotId | null; prefs: Prefs;

@@ -6,11 +6,17 @@ import type { Athlete } from './athlete';
  * 运球、投篮、上篮、扣篮、防守、传球、抢断这些现成动作里没有的，在同一副骨架上用关键帧 + 两段骨骼 IK 做。
  * 坐标约定（root 空间）：x 前，y 上，z 右。
  */
-export type PoseMode = 'idle' | 'run' | 'defend' | 'dribble' | 'shoot' | 'finish' | 'jump' | 'pass' | 'swipe' | 'ft' | 'gather';
+export type PoseMode = 'idle' | 'run' | 'defend' | 'dribble' | 'shoot' | 'finish' | 'jump' | 'pass' | 'swipe' | 'ft' | 'gather' | 'block' | 'board' | 'fall' | 'react';
 export interface PoseIn {
   dt: number; mode: PoseMode; speed: number; vFwd: number; vSide: number; dist: number; sprint: boolean; energy: number;
   meter: number; finishK: number; dunk: boolean; follow: number; passK: number; swipeK: number; land: number; jumpK: number;
   holder: boolean; time: number; callPass: boolean; stunned: boolean; handUp: number;
+  /** 投篮被逼近程度 0..1：越大后仰越明显（后撤步/高难度出手的感觉） */
+  contested: number;
+  /** 运球花式轮换：0 普通拍球 1 变向急停急起 2 背后运球 3 胯下运球 */
+  dribStyle: 0 | 1 | 2 | 3;
+  /** 0..1：庆祝/沮丧的剩余强度（由 react 倒数时长换算），reactKind 区分哪一种 */
+  reactK: number; reactKind: 'cheer' | 'sad';
 }
 export interface PoseState {
   w: Record<string, number>; phase: number; bounce: number; init: boolean;
@@ -143,7 +149,8 @@ export class Motion {
     else if (u < ss) { const k = sm((u - sj) / (ss - sj)); tw.Jog_Fwd_Loop = 1 - k; tw.Sprint_Loop = k; }
     else tw.Sprint_Loop = 1;
     let tot = 0, lift = 0;
-    for (const n of LOCO) { ps.w[n] = damp(ps.w[n], tw[n], 14, dt); tot += ps.w[n]; }
+    // 减速比加速快：急停时让高速步频动作更快让位给慢速/站定动作，否则脚会在地上滑一下才跟上
+    for (const n of LOCO) { ps.w[n] = damp(ps.w[n], tw[n], tw[n] < ps.w[n] ? 24 : 14, dt); tot += ps.w[n]; }
     const dom = LOCO.reduce((m, n) => (ps.w[n] > ps.w[m] ? n : m), 'Idle_Loop');
     const rate = dom === 'Idle_Loop' ? 1 : clamp(u / CLIP_SPEED[dom], 0.6, 1.6);
     for (const n of LOCO) { const act = a.actions[n]; act.setEffectiveWeight(Math.max(0.0001, ps.w[n])); act.setEffectiveTimeScale(n === 'Idle_Loop' ? 1 : rate); lift += CLIP_LIFT[n] * ps.w[n] / tot; }
@@ -192,11 +199,40 @@ export class Motion {
         lean = 0.12 + 0.14 * A; twist = -zs * 0.08;
         ps.bounce += dt * (2.2 + p.speed * 0.28); const uu = ps.bounce % 1;
         const ay = Math.abs(Math.cos(Math.PI * uu));
-        const by = 0.12 + (H * 0.5 - 0.12) * ay;
-        const bx = H * (0.2 + 0.1 * A), bz = zs * H * 0.17;
-        ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
-        ikH[domI] = true; handT[domI].set(bx - 0.02, clamp(by + 0.13, H * 0.36, H * 0.54), bz); hYaw[domI] = zs * Math.PI / 2; curl[domI] = 0.7;
-        ikH[oI] = true; handT[oI].set(sh[oI].x + H * 0.16, sh[oI].y - H * 0.05, ZOF(oI) * H * 0.19); hYaw[oI] = ZOF(oI) * Math.PI / 2 * 0.7; curl[oI] = 0.35;
+        const by0 = 0.12 + (H * 0.5 - 0.12) * ay;
+        if (p.dribStyle === 1) {
+          // 变向急停急起：球贴地快速扫向另一侧，手跟着换边
+          const cph = (ps.bounce * 0.45) % 1; const sweep = Math.sin(Math.PI * cph);
+          const toOther = sm(cph); const bx = H * (0.18 + 0.08 * A); const bz = zs * H * 0.2 * (1 - 2 * toOther);
+          const by = 0.1 + (H * 0.22 - 0.1) * Math.abs(sweep); const domNow = cph < 0.5 ? domI : oI, othNow = 1 - domNow;
+          lean += 0.08; twist -= zs * 0.1 * Math.sin(Math.PI * 2 * cph);
+          ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
+          ikH[domNow] = true; handT[domNow].set(bx - 0.02, clamp(by + 0.1, H * 0.2, H * 0.5), bz); hYaw[domNow] = ZOF(domNow) * Math.PI / 2; curl[domNow] = 0.7;
+          ikH[othNow] = true; handT[othNow].set(sh[othNow].x + H * 0.1, sh[othNow].y - H * 0.1, ZOF(othNow) * H * 0.12); hYaw[othNow] = ZOF(othNow) * Math.PI / 2 * 0.6; curl[othNow] = 0.3;
+        } else if (p.dribStyle === 2) {
+          // 背后运球：球从身前绕到身后再换手，身体略转
+          const cph = (ps.bounce * 0.4) % 1; const behind = Math.sin(Math.PI * cph);
+          const bx = H * (0.18 - 0.38 * behind); const bz = zs * H * (0.17 - 0.3 * behind);
+          const by = 0.1 + (H * 0.34 - 0.1) * ay; const domNow = cph < 0.5 ? domI : oI, othNow = 1 - domNow;
+          twist += zs * 0.12 * behind; lean += 0.05;
+          ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
+          ikH[domNow] = true; handT[domNow].set(bx - 0.02, clamp(by + 0.11, H * 0.22, H * 0.5), bz); hYaw[domNow] = ZOF(domNow) * Math.PI / 2; curl[domNow] = 0.7;
+          ikH[othNow] = true; handT[othNow].set(sh[othNow].x + H * 0.14, sh[othNow].y - H * 0.08, ZOF(othNow) * H * 0.15); hYaw[othNow] = ZOF(othNow) * Math.PI / 2 * 0.6; curl[othNow] = 0.3;
+        } else if (p.dribStyle === 3) {
+          // 胯下运球：球贴地从一侧膝下穿到另一侧，双手低位交替
+          const cph = (ps.bounce * 0.5) % 1; const cross = sm(cph);
+          const bx = H * 0.1; const bz = zs * H * 0.14 * (1 - 2 * cross); const by = 0.08 + (H * 0.16 - 0.08) * ay;
+          const domNow = cph < 0.5 ? domI : oI, othNow = 1 - domNow;
+          crouch += 0.05;
+          ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
+          ikH[domNow] = true; handT[domNow].set(bx, clamp(by + 0.09, H * 0.1, H * 0.3), bz); hYaw[domNow] = ZOF(domNow) * Math.PI / 2; curl[domNow] = 0.7;
+          ikH[othNow] = true; handT[othNow].set(sh[othNow].x + H * 0.08, sh[othNow].y - H * 0.15, ZOF(othNow) * H * 0.08); hYaw[othNow] = ZOF(othNow) * Math.PI / 2 * 0.5; curl[othNow] = 0.3;
+        } else {
+          const bx = H * (0.2 + 0.1 * A), bz = zs * H * 0.17;
+          ballT = new THREE.Vector3(bx, by0, bz); ps.ballOn = true;
+          ikH[domI] = true; handT[domI].set(bx - 0.02, clamp(by0 + 0.13, H * 0.36, H * 0.54), bz); hYaw[domI] = zs * Math.PI / 2; curl[domI] = 0.7;
+          ikH[oI] = true; handT[oI].set(sh[oI].x + H * 0.16, sh[oI].y - H * 0.05, ZOF(oI) * H * 0.19); hYaw[oI] = ZOF(oI) * Math.PI / 2 * 0.7; curl[oI] = 0.35;
+        }
         break;
       }
       case 'gather': {
@@ -239,8 +275,8 @@ export class Motion {
         legsIK = true;
         const m = clamp(p.meter, 0, 1.1); const dip = sm(m / 0.55), rise = sm((m - 0.55) / 0.4);
         const rel = p.follow > 0;
-        crouch = 0.05 + 0.2 * dip * (1 - rise); lean = 0.04 + 0.04 * dip - 0.02 * rise; twist = zs * 0.08;
-        stance(0.07 * H, -0.05 * H, 0.045 * H);
+        crouch = 0.05 + 0.2 * dip * (1 - rise); lean = 0.04 + 0.04 * dip - 0.02 * rise - 0.16 * p.contested * (1 - rise); twist = zs * 0.08;
+        stance(0.07 * H - 0.05 * H * p.contested, -0.05 * H - 0.05 * H * p.contested, 0.045 * H);
         if (rise > 0.3 || rel) { for (let i = 0; i < 2; i++) { footT[i].y = fy + 0.04 * H * (rel ? 1 : rise); toe[i] = 0.7 * (rel ? 1 : rise); } }
         const hold = (rel ? 1 : 0);
         const by = H * (0.62 + 0.30 * sm(m / 0.7) + 0.28 * rise), bx = H * (0.19 + 0.05 * rise);
@@ -272,17 +308,27 @@ export class Motion {
         // 起跳脚（非持球手一侧）蹬地、持球手一侧的膝盖上提
         footT[oI].set(-0.03 * H * (1 - take) , fy + 0.12 * H * take, ZOF(oI) * (hipHalf + 0.02 * H)); toe[oI] = 0.9 * take;
         footT[domI].set(0.22 * H * take + 0.04 * H * (1 - take), fy + 0.46 * H * take * (p.dunk ? 0.8 : 1), ZOF(domI) * (hipHalf + 0.03 * H)); toe[domI] = 0.5 * take;
+        // 上篮/扣篮找哪只手完成：按切入方向的侧向速度决定，不固定用惯用手
+        const fDom = Math.abs(p.vSide) > 0.55 ? (p.vSide > 0 ? oI : domI) : domI;
         if (p.dunk) {
           const down = sm((k - 0.72) / 0.18);
           const by = H * (0.80 + 0.32 * up - 0.14 * down), bx = H * (0.22 + 0.06 * up);
           ballT = new THREE.Vector3(bx, by, 0); ps.ballOn = k < 0.93;
-          for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(bx, by + (i === domI ? 0.02 : -0.0) + 0.0, ZOF(i) * H * 0.075); hYaw[i] = ZOF(i) * Math.PI / 2; hPitch[i] = 0.2; hRoll[i] = ZOF(i) * Math.PI / 2 * 0.0; curl[i] = 0.7; }
-          if (down > 0.3) { for (let i = 0; i < 2; i++) handT[i].y -= 0.05 * H; }
+          const oneHand = Math.round(H * 131) % 3 === 0;   // 每名球员固定是单手还是双手扣（按身高算个稳定花样，不逐次变）
+          if (oneHand) {
+            ikH[fDom] = true; handT[fDom].set(bx, by, 0); hYaw[fDom] = ZOF(fDom) * Math.PI / 2; hPitch[fDom] = 0.15; curl[fDom] = 0.75;
+            const oth = 1 - fDom; ikH[oth] = true; handT[oth].set(sh[oth].x + H * 0.05, sh[oth].y + H * 0.3, ZOF(oth) * H * 0.1); hYaw[oth] = ZOF(oth) * Math.PI / 2; hPitch[oth] = 0.6; curl[oth] = 0.2;
+            if (down > 0.3) handT[fDom].y -= 0.05 * H;
+          } else {
+            for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(bx, by + (i === domI ? 0.02 : -0.0) + 0.0, ZOF(i) * H * 0.075); hYaw[i] = ZOF(i) * Math.PI / 2; hPitch[i] = 0.2; hRoll[i] = ZOF(i) * Math.PI / 2 * 0.0; curl[i] = 0.7; }
+            if (down > 0.3) { for (let i = 0; i < 2; i++) handT[i].y -= 0.05 * H; }
+          }
         } else {
           const by = H * (0.66 + 0.46 * up), bx = H * (0.2 + 0.12 * take + 0.06 * flick);
-          ballT = new THREE.Vector3(bx, by, zs * H * 0.04); ps.ballOn = k < 0.93;
-          ikH[domI] = true; handT[domI].set(bx - 0.01, by - 0.085 + 0.1 * flick, zs * H * 0.04); hYaw[domI] = zs * Math.PI / 2; hRoll[domI] = Math.PI * zs; hPitch[domI] = 0.9 - 1.4 * flick; curl[domI] = 0.65 - 0.5 * flick;
-          ikH[oI] = true; handT[oI].set(lerp(H * 0.2, H * 0.16, up), lerp(H * 0.62, H * 0.98, up), lerp(-zs * H * 0.05, -zs * H * 0.2, up)); hYaw[oI] = ZOF(oI) * Math.PI / 2; hRoll[oI] = -zs * Math.PI / 2; hPitch[oI] = 1.0; curl[oI] = 0.3;
+          const fz = ZOF(fDom);
+          ballT = new THREE.Vector3(bx, by, fz * H * 0.04); ps.ballOn = k < 0.93;
+          ikH[fDom] = true; handT[fDom].set(bx - 0.01, by - 0.085 + 0.1 * flick, fz * H * 0.04); hYaw[fDom] = fz * Math.PI / 2; hRoll[fDom] = Math.PI * fz; hPitch[fDom] = 0.9 - 1.4 * flick; curl[fDom] = 0.65 - 0.5 * flick;
+          const fOth = 1 - fDom; ikH[fOth] = true; handT[fOth].set(lerp(H * 0.2, H * 0.16, up), lerp(H * 0.62, H * 0.98, up), lerp(-fz * H * 0.05, -fz * H * 0.2, up)); hYaw[fOth] = ZOF(fOth) * Math.PI / 2; hRoll[fOth] = -fz * Math.PI / 2; hPitch[fOth] = 1.0; curl[fOth] = 0.3;
         }
         break;
       }
@@ -291,6 +337,41 @@ export class Motion {
         crouch = 0.18; lean = 0.0;
         for (let i = 0; i < 2; i++) { footT[i].set((i === 0 ? 0.04 : -0.03) * H, fy + 0.1 * H, ZOF(i) * (hipHalf + 0.03 * H)); toe[i] = 0.6; }
         for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(0.06 * H, 1.33 * H, ZOF(i) * 0.11 * H); hYaw[i] = ZOF(i) * Math.PI / 2; hPitch[i] = 1.45; curl[i] = 0.05; }
+        break;
+      }
+      case 'block': {
+        // 封盖：单臂全力向上向前挥出去盖球，另一臂收在身侧保持平衡，起跳动作比普通争抢板更冲
+        legsIK = true; const k2 = clamp(p.jumpK, 0, 1); const swat = sm(clamp((k2 - 0.25) / 0.5, 0, 1));
+        crouch = 0.14 * (1 - k2); lean = 0.1 * swat;
+        for (let i = 0; i < 2; i++) { footT[i].set((i === 0 ? 0.03 : -0.02) * H, fy + 0.14 * H * k2, ZOF(i) * (hipHalf + 0.02 * H)); toe[i] = 0.7 * k2; }
+        ikH[domI] = true; handT[domI].set(H * (0.14 + 0.1 * swat), H * (1.18 + 0.22 * swat), zs * H * 0.08); hYaw[domI] = zs * Math.PI / 2; hPitch[domI] = 1.3 + 0.3 * swat; curl[domI] = 0.1;
+        ikH[oI] = true; handT[oI].set(-H * 0.02, H * 0.78, ZOF(oI) * H * 0.22); hYaw[oI] = ZOF(oI) * Math.PI / 2; hPitch[oI] = 0.6; curl[oI] = 0.3;
+        break;
+      }
+      case 'board': {
+        // 卡位抢板：球在空中时提前占住位置，重心压低、两臂张开顶住对方
+        legsIK = true; footRate = 14; crouch = 0.22; lean = 0.05; hipPitch = 0.1;
+        stance(0.02 * H, -0.04 * H, 0.09 * H);
+        for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(sh[i === domI ? domI : oI].x + H * 0.1, H * 0.56, ZOF(i) * H * 0.3); hYaw[i] = ZOF(i) * Math.PI / 2 * 0.7; hPitch[i] = 0.6; curl[i] = 0.2; }
+        break;
+      }
+      case 'fall': {
+        // 倒地/踉跄：被晃开或冲撞后短暂失衡，手臂张开找平衡、身体明显前倾摇晃
+        legsIK = true; footRate = 10; const wob = Math.sin(p.time * 16) * 0.12 + Math.sin(p.time * 7.3) * 0.08;
+        crouch = 0.1; lean = 0.22 + wob; twist = wob * 0.6;
+        stance(0.1 * H, -0.08 * H, 0.1 * H);
+        for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(sh[i].x + H * 0.08, H * (0.55 + 0.1 * Math.sin(p.time * 11 + i)), ZOF(i) * H * 0.38); hYaw[i] = ZOF(i) * Math.PI / 2 * 0.5; hPitch[i] = 0.3; curl[i] = 0.15; }
+        break;
+      }
+      case 'react': {
+        const rk = clamp(p.reactK, 0, 1); const cheer = p.reactKind === 'cheer';
+        if (cheer) {
+          headUp = 0.25 * rk; lean = -0.08 * rk;
+          for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(H * 0.04, H * (1.28 + 0.08 * Math.sin(p.time * 9)), ZOF(i) * H * 0.16); hYaw[i] = ZOF(i) * Math.PI / 2; hPitch[i] = 1.3; curl[i] = 0.75; }
+        } else {
+          crouch = 0.1 * rk; lean = 0.14 * rk; headUp = -0.18 * rk;
+          for (let i = 0; i < 2; i++) { ikH[i] = true; handT[i].set(H * 0.1, H * (0.95 + 0.05 * i), ZOF(i) * H * 0.1); hYaw[i] = ZOF(i) * Math.PI / 2 * 0.6; hPitch[i] = 0.9; curl[i] = 0.2; }
+        }
         break;
       }
     }

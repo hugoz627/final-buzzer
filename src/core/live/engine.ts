@@ -31,6 +31,7 @@ function mkLP(p: Player, side: 0 | 1, idx: number): LP {
     st: emptyStat(), minF: 0, act: 'none', actT: 0, actDur: 0, meter: 0, shotKind: 'mid', prevShoot: false, shotTarget: 0,
     stun: 0, slow: 0, burst: 0, jumpT: 0, jumpCd: 0, stealCd: 0, moveCd: 0, carryT: 0, mark: null, hist: [],
     ai: { t: 0, spot: '', cutT: 0, stealT: 0, dec: 0, pnr: 0, wantT: 0 }, intent: noIntent(), asstFrom: null, pm: 0, sub: false, face: 0, stride: 0, spotX: 0, spotY: 0, anim: { follow: 0, pass: 0, swipe: 0, land: 0 },
+    react: 0, reactKind: 'cheer',
   };
 }
 export const ovrLP = (p: LP) => ovrOf(p.r, p.h);
@@ -376,7 +377,7 @@ function shotClockViolation(g: LiveGame) {
   emit(g, { k: 'violation', side: h.side, why: '24秒违例' });
   emit(g, { k: 'whistle' });
   emit(g, { k: 'turnover', p: h, why: '24秒' });
-  h.st.tov++;
+  h.st.tov++; h.react = 0.6; h.reactKind = 'sad';
   g.possCount[h.side]++;
   g.ball.holder = null; h.act = 'none';
   beginInbound(g, other(h.side), 'side', h.x, h.y);
@@ -427,7 +428,7 @@ function move(g: LiveGame, p: LP, dt: number, gdt: number, running: boolean) {
   const it = p.intent;
   p.ai.wantT = Math.max(0, p.ai.wantT - dt);
   p.anim.follow = Math.max(0, p.anim.follow - dt); p.anim.pass = Math.max(0, p.anim.pass - dt); p.anim.swipe = Math.max(0, p.anim.swipe - dt); p.anim.land = Math.max(0, p.anim.land - dt);
-  p.stun = Math.max(0, p.stun - dt); p.slow = Math.max(0, p.slow - dt); p.burst = Math.max(0, p.burst - dt);
+  p.stun = Math.max(0, p.stun - dt); p.slow = Math.max(0, p.slow - dt); p.burst = Math.max(0, p.burst - dt); p.react = Math.max(0, p.react - dt);
   p.jumpT = Math.max(0, p.jumpT - dt); p.jumpCd = Math.max(0, p.jumpCd - dt); p.stealCd = Math.max(0, p.stealCd - dt); p.moveCd = Math.max(0, p.moveCd - dt);
   let mx = it.mx, my = it.my;
   const mag = Math.hypot(mx, my);
@@ -528,7 +529,7 @@ function actions(g: LiveGame, p: LP, dt: number) {
       const toward = ((h.x - p.x) * p.fx + (h.y - p.y) * p.fy) / Math.max(0.1, dist(h, p));
       const pr = stealProb(p.r.stl, p.r.iq, h.r.hnd, h.r.iq) * (toward > 0.2 ? 1 : 0.5) * (h.stun > 0 ? 1.6 : 1) * (p.stun > 0 ? 0.3 : 1);
       if (g.rng.chance(pr)) {
-        p.st.stl++; h.st.tov++;
+        p.st.stl++; h.st.tov++; p.react = 0.5; p.reactKind = 'cheer'; h.react = 0.6; h.reactKind = 'sad';
         emit(g, { k: 'steal', p, from: h }); emit(g, { k: 'turnover', p: h, why: '被抢断' });
         b.holder = p; h.stun = 0.5; g.possCount[h.side]++;
         changePossession(g, p.side, true);
@@ -560,7 +561,7 @@ function actions(g: LiveGame, p: LP, dt: number) {
       const pressure = (1.1 - d) / 1.1;
       if (g.rng.chance(dribbleLoseProb(p.r.hnd, pressure) * dt)) {
         const o = g.sides[other(p.side)].court.slice().sort((x, y) => dist(x, p) - dist(y, p))[0];
-        p.st.tov++; o.st.stl++;
+        p.st.tov++; o.st.stl++; p.react = 0.6; p.reactKind = 'sad'; o.react = 0.5; o.reactKind = 'cheer';
         emit(g, { k: 'steal', p: o, from: p }); emit(g, { k: 'turnover', p, why: '运球失误' });
         b.holder = o; g.possCount[p.side]++; changePossession(g, o.side, true);
       }
@@ -663,6 +664,7 @@ function resolveShot(g: LiveGame, s: ShotInfo) {
       if (a && a !== p) { a.st.ast++; assist = a; }
     }
     addScore(g, p.side, s.pts, p);
+    p.react = s.kind === 'dunk' || three ? 1.0 : 0.7; p.reactKind = 'cheer';
     emit(g, { k: 'score', p, pts: s.pts, kind: s.kind, and1: s.and1, assist });
     emit(g, { k: 'swish' });
     g.possCount[p.side]++;
@@ -675,6 +677,7 @@ function resolveShot(g: LiveGame, s: ShotInfo) {
       foul(g, def, p, '投篮犯规', true, three ? 3 : 2);
       return;
     }
+    p.react = 0.4; p.reactKind = 'sad';
     emit(g, { k: 'miss', p, kind: s.kind }); emit(g, { k: 'rim' });
     // 球弹出，进入篮板争抢
     const dirOut = attackDir(g, p.side) * -1; // 朝场内
@@ -780,7 +783,7 @@ function ballStep(g: LiveGame, dt: number) {
       const icpt = b.icpt;
       if (err) {
         // 传球失误：球出界，对方发球
-        passer.st.tov++; emit(g, { k: 'turnover', p: passer, why: '传球失误' }); g.possCount[passer.side]++;
+        passer.st.tov++; passer.react = 0.6; passer.reactKind = 'sad'; emit(g, { k: 'turnover', p: passer, why: '传球失误' }); g.possCount[passer.side]++;
         b.holder = null; b.mode = 'dead';
         g.phase = 'inbound';
         beginInbound(g, other(passer.side), 'side', clamp(b.x, 2, COURT_L - 2), b.y < HOOP_Y ? 0.2 : COURT_W - 0.2);
@@ -788,7 +791,7 @@ function ballStep(g: LiveGame, dt: number) {
         return;
       }
       if (icpt) {
-        passer.st.tov++; icpt.st.stl++;
+        passer.st.tov++; icpt.st.stl++; passer.react = 0.6; passer.reactKind = 'sad'; icpt.react = 0.5; icpt.reactKind = 'cheer';
         emit(g, { k: 'steal', p: icpt, from: passer }); emit(g, { k: 'turnover', p: passer, why: '传球被断' });
         b.holder = icpt; b.mode = 'held'; g.possCount[passer.side]++;
         changePossession(g, icpt.side, true);

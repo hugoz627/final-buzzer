@@ -39,10 +39,16 @@ try {
   if (mode === 'stills') {
     const p = await open();
     const want = (process.env.WANT ?? 'dribble,shoot,finish,defend').split(','); const got = new Set();
-    for (let i = 0; i < 6000 && got.size < want.length; i++) {
+    for (let i = 0; i < 20000 && got.size < want.length; i++) {
       const hit = await p.evaluate(() => { for (let k = 0; k < 2; k++) { window.__botStep(1 / 60); window.__fb.frame(1 / 60, false); } const g = window.__fb.g; let r = null; let md = 99; const all = g.sides.flatMap((s) => s.court); for (let a = 0; a < all.length; a++) for (let c = a + 1; c < all.length; c++) md = Math.min(md, Math.hypot(all[a].x - all[c].x, all[a].y - all[c].y));
         for (const s of g.sides) for (const q of s.court) { const sp = Math.hypot(q.vx, q.vy);
-          if (q.act === 'shoot' && q.meter > 0.9) r = 'shoot'; else if (q.act === 'finish' && q.actT / q.actDur > 0.5) r = 'finish';
+          if (q.act === 'finish' && q.actT / q.actDur > 0.5 && q.shotKind === 'dunk') r = 'dunk';
+          else if (q.act === 'shoot' && q.meter > 0.9) r = r ?? 'shoot'; else if (q.act === 'finish' && q.actT / q.actDur > 0.5) r = r ?? 'finish';
+          else if (q.jumpT > 0 && g.off !== q.side && g.ball.mode === 'shot') r = r ?? 'block';
+          else if (g.ball.mode === 'shot' && !q.jumpT && q.anim.follow <= 0 && Math.hypot((g.ball.shot?.tx ?? 0) - q.x, (g.ball.shot?.ty ?? 0) - q.y) < 4.2) r = r ?? 'board';
+          else if (q.stun > 0.3) r = r ?? 'fall';
+          else if (q.react > 0.3) r = r ?? (q.reactKind === 'cheer' ? 'cheer' : 'sad');
+          else if (g.ball.holder === q && q.burst > 0 && q.act === 'none') r = r ?? 'crossover';
           else if (g.ball.holder === q && sp > 3.2 && q.act === 'none' && g.phase === 'live' && md > 0.9) r = r ?? 'dribble';
           else if (g.off !== q.side && sp < 3 && sp > 1.2 && g.ball.holder && g.phase === 'live' && window.__bot.n > 1200 && md > 1.15) r = r ?? 'defend'; }
         return r; });
