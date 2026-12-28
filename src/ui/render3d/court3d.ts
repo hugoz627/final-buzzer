@@ -46,6 +46,8 @@ export class Court3D {
   private crowdPulse = 0; private crowdBob = 0;
   private ledTex!: THREE.CanvasTexture;
   private camX = COURT_L / 2; private camZ = 6.3; private shakeAmp = 0; private zoomW = 14;
+  private inboundK = 0;
+  private lastInboundCam: { px: number; py: number; pz: number; lx: number; ly: number; lz: number } | null = null;
   private parts: THREE.Points; private partData: { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number }[] = [];
   private partPos: Float32Array; private partCol: Float32Array;
   private w = 800; private h = 450; private quality: Quality;
@@ -410,8 +412,9 @@ export class Court3D {
     // 边线/底线发球：发球人常常贴在场边，正常镜头只会跟着发球人和球（此时二者重合），框不住任何接球队友，
     // 上半屏全是看台。发球阶段额外把发球队三个离发球人最近的队友也框进取景范围。
     let extraPts: { x: number; z: number }[] | undefined;
-    if (g.phase === 'inbound' && g.inbound?.who) {
-      const who = g.inbound.who; const mates = g.sides[who.side].court.filter((p) => p !== who && !p.out);
+    const isInbound = g.phase === 'inbound' && !!g.inbound?.who;
+    if (isInbound) {
+      const who = g.inbound!.who!; const mates = g.sides[who.side].court.filter((p) => p !== who && !p.out);
       mates.sort((a, b2) => Math.hypot(a.x - who.x, a.y - who.y) - Math.hypot(b2.x - who.x, b2.y - who.y));
       extraPts = mates.slice(0, 3).map((p) => ({ x: p.x, z: p.y }));
     }
@@ -422,7 +425,29 @@ export class Court3D {
     this.camX = r.camX; this.camZ = r.camZ; this.zoomW = r.zoomW;
     const shake = this.shakeAmp > 0.02 ? (Math.random() - 0.5) * this.shakeAmp * 0.14 : 0; this.shakeAmp *= Math.pow(0.02, dt);
     const h = 7.3 + r.dist * 0.12;
-    this.camera.position.set(this.camX + shake, h, this.camZ + 1.2 + r.dist * 0.96 + shake); this.camera.lookAt(this.camX, 0.8, this.camZ);
+    let px = this.camX + shake, py = h, pz = this.camZ + 1.2 + r.dist * 0.96 + shake;
+    let lx = this.camX, ly = 0.8, lz = this.camZ;
+    // 发球镜头：按发球人+三名最近队友的实际范围直接收紧取景、加大俯角，不走常规的宽距离比例
+    // （常规比例是为平视跟拍调的，缩放到发球这种需要的大 dist 时，俯角跟不上，上半屏全是看台）。
+    // inboundK 快进慢出，发球传出后平滑回到常规镜头，不是硬切。
+    this.inboundK += ((isInbound ? 1 : 0) - this.inboundK) * (1 - Math.exp(-(isInbound ? 7 : 2.2) * dt));
+    if (isInbound) {
+      const who = g.inbound!.who!; const mates = g.sides[who.side].court.filter((p) => p !== who && !p.out);
+      mates.sort((a, b2) => Math.hypot(a.x - who.x, a.y - who.y) - Math.hypot(b2.x - who.x, b2.y - who.y));
+      const pts = [who, ...mates.slice(0, 3)];
+      let loX = who.x, hiX = who.x, loZ = who.y, hiZ = who.y;
+      for (const q of pts) { loX = Math.min(loX, q.x); hiX = Math.max(hiX, q.x); loZ = Math.min(loZ, q.y); hiZ = Math.max(hiZ, q.y); }
+      const cx2 = (loX + hiX) / 2, cz2 = (loZ + hiZ) / 2;
+      const half = Math.max((hiX - loX) / 2, (hiZ - loZ) / 2, 3.0);
+      const d2 = attackDir(g, who.side);
+      this.lastInboundCam = { px: cx2 - d2 * (half * 1.5 + 3), py: half * 1.1 + 5.5, pz: cz2, lx: cx2, ly: 0.6, lz: cz2 };
+    }
+    if (this.inboundK > 0.002 && this.lastInboundCam) {
+      const k = this.inboundK, ic = this.lastInboundCam;
+      px = px + (ic.px - px) * k; py = py + (ic.py - py) * k; pz = pz + (ic.pz - pz) * k;
+      lx = lx + (ic.lx - lx) * k; ly = ly + (ic.ly - ly) * k; lz = lz + (ic.lz - lz) * k;
+    }
+    this.camera.position.set(px, py, pz); this.camera.lookAt(lx, ly, lz);
     this.key.position.set(this.camX + 9, 22, 15); this.key.target.position.set(this.camX, 0, 7); this.key.target.updateMatrixWorld();
     // 兜底：镜头拉到极限后受控球员仍出画时，给 Hud 一个边缘箭头 + 距离提示
     this.ctlOffscreen = null;
