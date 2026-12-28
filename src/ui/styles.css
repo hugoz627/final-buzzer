@@ -169,8 +169,10 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 }
 
 /* 「阵容」样张：和总览同一套 3D 主场大厅背景，左侧叠一张球员列表玻璃面板 */
+/* 底部渐隐提示还能往下滚，不管滚没滚到底都有——比硬裁出半行干净 */
 .rst-panel { pointer-events:auto; position:absolute; left:3%; top:9%; bottom:6%; width:min(520px,44vw); overflow-y:auto;
-  background:linear-gradient(160deg, rgba(6,9,16,.84), rgba(6,9,16,.64)); border-radius:16px; padding:14px 18px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  background:linear-gradient(160deg, rgba(6,9,16,.84), rgba(6,9,16,.64)); border-radius:16px; padding:14px 18px 26px; box-shadow:0 10px 40px rgba(0,0,0,.4);
+  mask-image:linear-gradient(180deg, #000 0%, #000 90%, transparent 100%); -webkit-mask-image:linear-gradient(180deg, #000 0%, #000 90%, transparent 100%); }
 .rst-head { display:flex; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:4px; }
 .rst-head b { font-size:19px; font-weight:900; color:#fff; }
 .rst-sub { font-size:11px; font-weight:800; letter-spacing:2px; color:#9fb0d8; text-transform:uppercase; margin:12px 2px 4px; }

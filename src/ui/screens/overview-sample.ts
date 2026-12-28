@@ -87,7 +87,8 @@ export function renderOverviewSample(app: App) {
     const r = canvas.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
     stage?.resize(r.width, r.height);
     const aspect = r.width / r.height; const mode = aspect < 0.9 ? 'half' : 'full';
-    stage?.applyFrame(aspect, mode, mode === 'half' ? 0 : -1);
+    // 手机半身构图也给一点侧偏（不是 0），不然正对镜头反而显侧身，号码被转没了
+    stage?.applyFrame(aspect, mode, mode === 'half' ? -0.4 : -1);
   };
   const ro = new ResizeObserver(resize); ro.observe(canvas);
   const frame = (now: number) => {
@@ -98,7 +99,7 @@ export function renderOverviewSample(app: App) {
   };
   loadAthleteAsset().then((asset) => {
     if (dead) return;
-    try { stage = new HeroStage(canvas, app.prefs.quality, asset, { colors: t.colors, short: t.abbr, star, mates }); }
+    try { stage = new HeroStage(canvas, app.prefs.quality, asset, { colors: t.colors, short: t.abbr, star, mates, oppShort: opp?.abbr }); }
     catch { return; }
     (window as unknown as { __ovwStage?: HeroStage }).__ovwStage = stage;
     resize(); raf = requestAnimationFrame(frame);

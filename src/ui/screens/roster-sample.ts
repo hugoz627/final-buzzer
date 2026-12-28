@@ -22,6 +22,10 @@ function buildSampleLeague(userTeam: number): GameSave {
   return s;
 }
 
+function nextGameOf(s: GameSave, t: Team) {
+  return s.sched.find((g) => (g.h === t.id || g.a === t.id) && g.hs == null) ?? null;
+}
+
 export function renderRosterSample(app: App) {
   const qTeam = Number(new URLSearchParams(location.search).get('ovwTeam'));
   const userTeam = qTeam >= 0 && qTeam < 30 ? qTeam : 7;
@@ -32,6 +36,8 @@ export function renderRosterSample(app: App) {
   const star = byOvr[0]; const mates: [Player, Player] = [byOvr[1] ?? byOvr[0], byOvr[2] ?? byOvr[0]];
   const starters = new Set(t.lineup);
   const sorted = [...roster].sort((a, b) => Number(starters.has(b.id)) - Number(starters.has(a.id)) || ovr(b) - ovr(a));
+  const ng = nextGameOf(s, t);
+  const opp = ng ? s.teams[ng.h === t.id ? ng.a : ng.h] : null;
 
   const root = h('div', { class: 'screen ovw2' });
   app.root.appendChild(root);
@@ -64,8 +70,10 @@ export function renderRosterSample(app: App) {
   const resize = () => {
     const r = canvas.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
     stage?.resize(r.width, r.height);
-    const aspect = r.width / r.height; const mode = aspect < 0.9 ? 'half' : 'full';
-    stage?.applyFrame(aspect, mode, mode === 'half' ? 0 : 1);
+    // 手机上阵容列表占屏幕下半块（比总览的「下一场」浮层高得多），球星用更紧的头肩特写，
+    // 不用总览那套「腰部以上」的 half 构图，不然人会被列表压住
+    const aspect = r.width / r.height; const mode = aspect < 0.9 ? 'bust' : 'full';
+    stage?.applyFrame(aspect, mode, mode === 'bust' ? 0 : 1);
   };
   const ro = new ResizeObserver(resize); ro.observe(canvas);
   const frame = (now: number) => {
@@ -76,7 +84,7 @@ export function renderRosterSample(app: App) {
   };
   loadAthleteAsset().then((asset) => {
     if (dead) return;
-    try { stage = new HeroStage(canvas, app.prefs.quality, asset, { colors: t.colors, short: t.abbr, star, mates }); }
+    try { stage = new HeroStage(canvas, app.prefs.quality, asset, { colors: t.colors, short: t.abbr, star, mates, oppShort: opp?.abbr }); }
     catch { return; }
     (window as unknown as { __rstStage?: HeroStage }).__rstStage = stage;
     resize(); raf = requestAnimationFrame(frame);

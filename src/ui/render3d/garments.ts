@@ -176,12 +176,18 @@ export function shortsPiece(src: THREE.BufferGeometry, bones: THREE.Bone[]): Pie
   const HEM = 0.60, WAIST = 1.048, HB = 0.032, WB = 0.045;
   const domain = (v: VInfo) => /^(pelvis|thigh_|spine_01|calf_)/.test(v.bone);
   const shape = (v: VInfo, p: THREE.Vector3) => {
-    const side = p.x >= 0 ? 1 : -1; const cx = side * 0.112, cz = -0.036;
+    // side 在裤裆正中（x=0）平滑过渡，不是硬翻转——否则两侧紧挨着的顶点各用一个相差 0.224
+    // 的轴心展开，裤裆中缝会裂出一道锯齿缝（黄色这类浅色短裤最明显）
+    const side = sstep(-0.08, 0.08, p.x) * 2 - 1; const cx = side * 0.112, cz = -0.036;
     const t = clamp((0.98 - p.y) / (0.98 - HEM), 0, 1);
     const b = sstep(1.0, 0.90, p.y);                      // 腰部以下才喇叭状展开
     const flare = 1 + (0.12 + 0.50 * t * t + 0.12 * t) * b;
     p.x = cx + (p.x - cx) * flare; p.z = cz + (p.z - cz) * (1 + (flare - 1) * 0.97);
-    const out = 0.030 * (1 - b) + 0.006 * b; p.x += v.n.x * out; p.z += v.n.z * out; p.y += v.n.y * 0.004;
+    const out = 0.030 * (1 - b) + 0.006 * b;
+    // 裤裆正中两侧的原始法线是左右两个相反方向（天然几何折痕），按法线外扩会把两侧往相反方向推开，
+    // 挤出一道锯齿缝；中缝附近（|x|<3cm）把法线的左右分量渐隐掉，只留前后外扩，缝隙就平了
+    const latFade = sstep(0, 0.09, Math.abs(p.x));
+    p.x += v.n.x * out * latFade; p.z += v.n.z * out; p.y += v.n.y * 0.004;
   };
   const body = (v: VInfo) => Math.min(v.y - HEM, WAIST - v.y);
   const inner = (v: VInfo) => Math.min(v.y - (HEM + HB), WAIST - WB - v.y);           // 中间的主体；两端各一条边

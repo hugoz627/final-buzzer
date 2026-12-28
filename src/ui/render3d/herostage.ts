@@ -8,7 +8,7 @@ import { Court3D, type Quality } from './court3d';
 
 /** mates 留空会把主队阵容缩到只剩 1 人，首帧渲染会变得极慢（实测单机上卡到 10+ 分钟才出第二帧）；
  * 没有真正队友可摆时，用两个占位球员（随便什么 id，反正会被雾效糊掉）传进来，不要留空。 */
-export interface HeroSpec { colors: [string, string]; short: string; star: Player; mates?: [Player, Player] }
+export interface HeroSpec { colors: [string, string]; short: string; star: Player; mates?: [Player, Player]; oppShort?: string }
 
 /**
  * 球队主场大厅的 3D 人像舞台：复用比赛同一个球场/球员模型，
@@ -30,7 +30,7 @@ export class HeroStage {
     const mates = spec.mates ?? [];
     const home = mk(0, spec.short, spec.colors, [spec.star, ...mates], [spec.star.id, ...mates.map((m) => m.id)]);
     const filler: Player = { ...spec.star, id: 'hero-away-filler' };
-    const away = mk(1, 'OPP', ['#2a2d36', '#cfd3dc'], [filler], [filler.id]);
+    const away = mk(1, spec.oppShort ?? 'OPP', ['#2a2d36', '#cfd3dc'], [filler], [filler.id]);
     this.g = createLive({ home, away, seed: 3, rules: { quarterSec: 600 } });
     for (const s of this.g.sides) for (const p of s.court) { p.x = -30; p.y = -30; }
     this.g.phase = 'inbound'; this.g.off = 0; this.g.q = 1;
@@ -38,8 +38,8 @@ export class HeroStage {
     const [m1, m2] = mates.map((m) => this.g.sides[0].court.find((l) => l.id === m.id)!);
     this.star = star; this.starHeight = star.h / 100; this.holdSet = new Set([star.id]);
     const cx = COURT_L * 0.47, cy = HOOP_Y;
-    // 面朝镜头、身体偏向对阵面板一侧（screen-right）转约 25 度，不是纯侧脸
-    star.x = cx; star.y = cy; star.face = Math.PI + (25 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
+    // 面朝镜头、身体偏向对阵面板一侧（screen-right）转约 38 度（原 25 度胸前号码会被衣服侧面裁掉一截）
+    star.x = cx; star.y = cy; star.face = Math.PI + (38 * Math.PI) / 180; star.fx = Math.cos(star.face); star.fy = Math.sin(star.face);
     this.g.ball.holder = star; this.g.ball.mode = 'held';
     // 队友摆在球星「身后」——镜头现在沿长边（x 方向）后退取景，所以纵深是 x，不是 y
     if (m1) { m1.x = cx + 7.6; m1.y = cy - 1.3; m1.face = Math.PI; }
@@ -93,31 +93,31 @@ export class HeroStage {
   private flashes: { spr: THREE.Sprite; ph: number; speed: number }[] = [];
 
   /**
-   * 计算镜头：aspect 画布宽高比；half 为手机半身构图；sideBias<0 把球星推向画面左侧；focus 缺省时用球星当前位置（用于固定镜头等他走入画面）。
+   * 计算镜头：aspect 画布宽高比；half 为手机半身构图（腰部以上，给底部浮层留空间）、
+   * bust 为更紧的头肩特写（给更高的底部浮层——比如阵容页的球员列表——留空间）；
+   * sideBias<0 把球星推向画面左侧；focus 缺省时用球星当前位置（用于固定镜头等他走入画面）。
    * 镜头沿球场长边（篮筐方向）后退取景，不是沿宽边——沿宽边退后背景只有空地板，看不出是主场；
    * 沿长边退后，篮筐/篮板/立柱会自然地在人像背后，一眼能看出是球馆。
    */
-  frame(aspect: number, mode: 'full' | 'half', sideBias: number, focus?: { x: number; y: number }) {
+  frame(aspect: number, mode: 'full' | 'half' | 'bust', sideBias: number, focus?: { x: number; y: number }) {
     const H = this.starHeight;
     const fov = 32;   // 比纯肖像用的长焦稍宽，露出一点看台/灯带背景，不是纯黑一片
-    // 手机半身构图拉到腰部以上（不是只露脸），留出边距让手上的球完整入画
-    // 手机半身构图要给底部「下一场」浮层让出空间（它盖住屏幕下方约三分之一），
-    // 不能让腰/球正好落在那条线以下，所以 half 模式要比单纯「腰部以上」更松一档
-    const fracV = mode === 'half' ? 0.44 : 0.86;
-    const span = mode === 'half' ? H * 0.62 : H;
-    // 'full' 把人物压低一点，头顶留一点空、脚不贴底边
-    const midY = mode === 'half' ? H * 0.66 : H * 0.58;
+    const fracV = mode === 'bust' ? 0.5 : mode === 'half' ? 0.62 : 0.86;
+    const span = mode === 'bust' ? H * 0.26 : mode === 'half' ? H * 0.62 : H;
+    // 'full'/'half' 把人物压低一点，头顶留一点空、脚（或腰）不贴底边；
+    // 'bust' 整个往上提，露出头肩，下方给列表这类更高的浮层腾地方
+    const midY = mode === 'bust' ? H * 0.94 : mode === 'half' ? H * 0.60 : H * 0.58;
     const d = span / (2 * fracV * Math.tan((fov * Math.PI) / 360));
     const camY = Math.max(0.75, midY - H * 0.22);
     const gx = focus?.x ?? this.star.x, gz = focus?.y ?? this.star.y;
     const px = gx - d, pz = gz;
     const lx = gx + H * 0.5;
-    const lz = gz - sideBias * (mode === 'half' ? H * 0.26 : H * 0.62);
+    const lz = gz - sideBias * (mode === 'full' ? H * 0.62 : H * 0.26);
     void aspect;
     return { px, py: camY, pz, lx, ly: midY, lz, fov };
   }
 
-  applyFrame(aspect: number, mode: 'full' | 'half', sideBias: number, focus?: { x: number; y: number }) { this.court.camOverride = this.frame(aspect, mode, sideBias, focus); }
+  applyFrame(aspect: number, mode: 'full' | 'half' | 'bust', sideBias: number, focus?: { x: number; y: number }) { this.court.camOverride = this.frame(aspect, mode, sideBias, focus); }
   /** 现场改球星朝向角 / 位置（选秀夜「走出来」动画用） */
   setFace(v: number) { this.star.face = v; this.star.fx = Math.cos(v); this.star.fy = Math.sin(v); }
   setPos(x: number, y: number) { this.star.x = x; this.star.y = y; }

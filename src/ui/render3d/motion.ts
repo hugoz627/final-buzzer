@@ -249,9 +249,15 @@ export class Motion {
         footT[oI].set(0.065 * H, fy, ZOF(oI) * (hipHalf + 0.07 * H));
         const bx = H * 0.12, by = H * 0.56, bz = zs * H * 0.16;
         ballT = new THREE.Vector3(bx, by, bz); ps.ballOn = true;
-        ikH[domI] = true; handT[domI].set(bx, by, bz); hYaw[domI] = zs * Math.PI / 2; hPitch[domI] = 0.35; curl[domI] = 0.78;
-        // 另一只手明确摆到身侧自然下垂（不借用待机循环动作当前播放到的任意一帧，那样角度不可控）
-        ikH[oI] = true; handT[oI].set(H * 0.015, H * 0.38, ZOF(oI) * H * 0.14); hYaw[oI] = ZOF(oI) * Math.PI / 2 * 0.3; hPitch[oI] = 0.05; curl[oI] = 0.15;
+        // 持球手：手不摆在球心（那样指尖会从球里穿出来），而是贴在球的外下方球面上，
+        // 像从外侧下方托住；手腕卷起，手指顺着球面弯曲（curl 调低一点，不是死死攥紧）
+        const BR = 0.115;
+        ikH[domI] = true; handT[domI].set(bx + zs * BR * 0.2, by - BR * 0.62, bz + zs * BR * 0.68);
+        hYaw[domI] = zs * Math.PI / 2 * 0.8; hPitch[domI] = 0.75; hRoll[domI] = zs * 0.3; curl[domI] = 0.58;
+        // 另一只手明确摆到身侧自然下垂：手腕放直、掌心转向朝大腿（不是沿用待机姿势「掌心朝下」的基准朝向，
+        // 那样看着像手掌按在桌面上）——用大幅 roll 把手从「掌心向下」转成「掌心向内」
+        ikH[oI] = true; handT[oI].set(H * 0.004, H * 0.365, ZOF(oI) * H * 0.125);
+        hYaw[oI] = ZOF(oI) * Math.PI / 2 * 0.1; hRoll[oI] = ZOF(oI) * Math.PI * 0.46; hPitch[oI] = -0.08; curl[oI] = 0.22;
         break;
       }
       case 'pass': {

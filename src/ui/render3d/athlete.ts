@@ -57,9 +57,29 @@ const numTexCache = new Map<string, THREE.CanvasTexture>();
 function numberTexture(n: number, fg: string, edge: string): THREE.CanvasTexture {
   const key = `${n}|${fg}|${edge}`; const hit = numTexCache.get(key); if (hit) return hit;
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d')!;
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 92px "Arial Black", Impact, sans-serif';
-  c.lineWidth = 10; c.strokeStyle = edge; c.strokeText(String(n), 64, 68); c.fillStyle = fg; c.fillText(String(n), 64, 68);
+  const s = String(n);
+  // 两位数在 128px 画布上用和个位数一样大的字号会顶到边甚至溢出（92px 的 Arial Black 两位数能有 130+px 宽）；
+  // 按位数缩小字号，留出描边的余量，不然身体一转、衣服一弯，最外侧的笔画就会被裁掉一截。
+  const size = s.length > 1 ? 70 : 92;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+  c.lineWidth = s.length > 1 ? 7 : 10; c.strokeStyle = edge; c.strokeText(s, 64, 68); c.fillStyle = fg; c.fillText(s, 64, 68);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; numTexCache.set(key, t); return t;
+}
+
+let eyeTexCache: THREE.CanvasTexture | null = null;
+/** 原始眼部贴图的眼白范围偏大、正对镜头看着像瞪人；叠一层以虹膜为中心的径向渐变压暗眼白，
+ * 虹膜本身不受影响（内圈半径之内不压暗），看起来像有眼睑阴影收着，不用动模型几何。 */
+function dimSclera(base: THREE.Texture): THREE.CanvasTexture {
+  if (eyeTexCache) return eyeTexCache;
+  const img = base.image as HTMLImageElement | HTMLCanvasElement; const w = img.width, h = img.height;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d')!;
+  c.drawImage(img, 0, 0);
+  const cx = w * 0.51, cy = h * 0.55, r0 = w * 0.2, r1 = w * 0.46;
+  const grad = c.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(40,24,18,.4)');
+  c.globalCompositeOperation = 'multiply'; c.fillStyle = grad; c.beginPath(); c.arc(cx, cy, r1, 0, Math.PI * 2); c.fill();
+  c.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; eyeTexCache = t; return t;
 }
 
 interface GarmentSet { jersey: Piece; shorts: Piece; socks: Piece; bodyGeo: THREE.BufferGeometry; numF: THREE.BufferGeometry; numB: THREE.BufferGeometry }
@@ -138,6 +158,7 @@ export function buildAthlete(asset: AthleteAsset, spec: AthleteSpec): Athlete {
   const hairMat = (parts['hair_buzzed'].material as THREE.MeshStandardMaterial).clone(); hairMat.color.setHex(spec.hairColor); hairMat.roughness = 0.75;
   const browMat = hairMat.clone(); browMat.color.setHex(spec.hairColor).multiplyScalar(0.78);
   parts['Eyebrows'].material = browMat;
+  if (parts['Eyes']) { const em = (parts['Eyes'].material as THREE.MeshStandardMaterial).clone(); if (em.map) em.map = dimSclera(em.map); parts['Eyes'].material = em; }
   for (const k of ['hair_buzzed', 'hair_simpleparted', 'hair_beard']) parts[k].material = hairMat;
   const hs = spec.hair;
   const showHair: Record<string, boolean> = { hair_buzzed: hs === 1 || hs === 3, hair_simpleparted: hs === 2 || hs === 4, hair_beard: hs === 3 || hs === 4 || hs === 5 };
