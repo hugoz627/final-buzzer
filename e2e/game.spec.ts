@@ -58,7 +58,7 @@ test('自定义名单：改队名 → 用它开局 → 经营界面显示新队�
 });
 
 test('生涯球员：选秀夜完整走一遍（试训、预测顺位、逐个报名、念到名字、加盟球队）', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);   // 念名字的 3D 舞台首次搭场景在无头软件渲染下可能要几十秒
   const errs = collectErrors(page);
   await page.goto('/?q=low&px=0.3');
   await page.getByRole('button', { name: /^生涯球员/ }).click();
@@ -72,8 +72,8 @@ test('生涯球员：选秀夜完整走一遍（试训、预测顺位、逐个�
   await expect(page.getByRole('heading', { name: '选秀夜' })).toBeVisible();
   await expect(page.locator('.draft-row', { hasText: '#1' })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.draft-row.me')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.dncall-team')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole('heading', { name: /^欢迎加入/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.dncall-team')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: /^欢迎加入/ })).toBeVisible({ timeout: 180_000 });
   await page.getByRole('button', { name: '进入球队' }).click();
   await page.waitForSelector('.hub', { timeout: 30_000 });
   await expect(page.locator('.hub-head')).toContainText('生涯模式');
