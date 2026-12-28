@@ -35,6 +35,7 @@ export class Hud {
       used.push({ x: pt[0], y: ty, w: tw }); this.tag(p, pt[0], ty, side.team.colors[0]);
     }
     this.popups(court, o.popups);
+    this.offscreenArrow(court);
     this.board(g);
     this.banner(o.banner);
     if (o.label) { c.fillStyle = 'rgba(8,10,18,.8)'; rr(c, 14, this.h - 52, 210, 36, 8); c.fill(); c.fillStyle = '#ff7a59'; c.font = `800 18px ${FONT}`; c.textAlign = 'left'; c.fillText(`● ${o.label}`, 28, this.h - 27); }
@@ -50,6 +51,23 @@ export class Hud {
     c.fillStyle = 'rgba(8,10,18,.82)'; rr(c, x - w / 2 - 3, y - h - 3, w + 6, h + 6, 4); c.fill(); c.fillStyle = '#2a3347'; c.fillRect(x - w / 2, y - h, w, h);
     c.fillStyle = '#42d37c'; c.fillRect(x - w / 2 + w * (0.9 - W), y - h, w * 2 * W, h); c.fillStyle = '#c8ffd9'; c.fillRect(x - w / 2 + w * (0.9 - W * 0.4), y - h, w * W * 0.8, h);
     c.fillStyle = '#fff'; c.fillRect(x - w / 2 + w * Math.min(1.1, Math.max(0, m)) - 1.5, y - h - 3, 3, h + 6);
+  }
+  /** 受控球员离球太远被镜头裁出画面时，在屏幕边缘画指向箭头 + 距离 */
+  private offscreenArrow(court: Court3D) {
+    const o = court.ctlOffscreen; if (!o) return;
+    const c = this.ctx; const cx = this.w / 2, cy = this.h / 2;
+    const dx = Math.cos(o.ang), dy = Math.sin(o.ang);
+    const margin = 34; const hw = Math.max(1, this.w / 2 - margin), hh = Math.max(1, this.h / 2 - margin);
+    const s = Math.min(Math.abs(dx) > 1e-4 ? hw / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-4 ? hh / Math.abs(dy) : Infinity);
+    const ax = cx + dx * s, ay = cy + dy * s;
+    c.save(); c.translate(ax, ay); c.rotate(o.ang);
+    c.fillStyle = '#ffd55a'; c.strokeStyle = 'rgba(8,10,18,.85)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(14, 0); c.lineTo(-10, -9); c.lineTo(-10, 9); c.closePath(); c.stroke(); c.fill();
+    c.restore();
+    const label = `${Math.round(o.dist)}m`;
+    c.font = `800 13px ${FONT}`; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(8,10,18,.9)'; c.fillStyle = '#fff';
+    const lx = ax - dx * 24, ly = ay - dy * 24;
+    c.strokeText(label, lx, ly); c.fillText(label, lx, ly);
   }
   private popups(court: Court3D, list: Popup[]) {
     const c = this.ctx; const pt: [number, number] = [0, 0];

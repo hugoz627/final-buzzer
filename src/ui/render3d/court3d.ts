@@ -6,6 +6,7 @@ import { attackDir, hoopX, type LP } from '../../core/live/model';
 import { buildAthlete, type Athlete, type AthleteAsset, type AthleteSpec } from './athlete';
 import { Motion, type PoseIn, type PoseMode, type PoseState } from './motion';
 import { FLOOR, makeFloorTexture } from './floortex';
+import { stepCameraFrame } from './camframe';
 
 export type Quality = 'high' | 'medium' | 'low';
 export interface Draw3D {
@@ -44,7 +45,7 @@ export class Court3D {
   private crowd: { mesh: THREE.InstancedMesh; head: THREE.InstancedMesh; base: { x: number; y: number; z: number; ph: number; col: number }[]; } | null = null;
   private crowdPulse = 0; private crowdBob = 0;
   private ledTex!: THREE.CanvasTexture;
-  private camX = COURT_L / 2; private shakeAmp = 0; private zoomW = 14;
+  private camX = COURT_L / 2; private camZ = 6.3; private shakeAmp = 0; private zoomW = 14;
   private parts: THREE.Points; private partData: { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number }[] = [];
   private partPos: Float32Array; private partCol: Float32Array;
   private w = 800; private h = 450; private quality: Quality;
@@ -371,7 +372,7 @@ export class Court3D {
     if (this.fpsN % 2 === 0) this.updateCrowd(t);
     this.ledTex.offset.x = (t * 0.03) % 1;
     // ---- 镜头 ----
-    this.updateCamera(g, dt);
+    this.updateCamera(g, dt, o.ctlIds);
     // ---- 渲染 ----
     if (render) this.renderer.render(this.scene, this.camera);
   }
@@ -388,25 +389,42 @@ export class Court3D {
 
   /** 调试/回放用：覆盖镜头 */
   camOverride: { px: number; py: number; pz: number; lx: number; ly: number; lz: number; fov?: number } | null = null;
-  private updateCamera(g: LiveGame, dt: number) {
-    if (this.camOverride) { const c = this.camOverride; this.camera.fov = c.fov ?? 30; this.camera.updateProjectionMatrix(); this.camera.position.set(c.px, c.py, c.pz); this.camera.lookAt(c.lx, c.ly, c.lz); return; }
+  /** 受控球员被镜头裁到画面外时的指向提示（屏幕角度 + 与球的世界距离），供 Hud 画边缘箭头 */
+  ctlOffscreen: { ang: number; dist: number } | null = null;
+  private updateCamera(g: LiveGame, dt: number, ctlIds: Set<string>) {
+    if (this.camOverride) { const c = this.camOverride; this.camera.fov = c.fov ?? 30; this.camera.updateProjectionMatrix(); this.camera.position.set(c.px, c.py, c.pz); this.camera.lookAt(c.lx, c.ly, c.lz); this.ctlOffscreen = null; return; }
     const b = g.ball; const hold = b.holder;
-    let fx = hold ? hold.x : b.x; const dir = hold ? attackDir(g, hold.side) : 0; fx += dir * 2.4;
+    const dir = hold ? attackDir(g, hold.side) : 0;
     // 取场上球员的重心做轻微修正，让构图以球员为主
     let cx = 0, n = 0; for (const s of g.sides) for (const p of s.court) { cx += p.x; n++; } cx /= Math.max(1, n);
-    const small = this.h < 480; const target = small ? fx * 0.85 + cx * 0.15 : fx * 0.7 + cx * 0.3;
+    let ctl: LP | null = null;
+    outer: for (const s of g.sides) for (const p of s.court) if (ctlIds.has(p.id)) { ctl = p; break outer; }
+    const small = this.h < 480;
     const aspect = this.camera.aspect; const fov = aspect < 1.3 ? 34 : aspect > 2 ? 30 : 31;
     this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.applyViewShift();
-    let lo = 1e9, hi = -1e9; const bx0 = hold ? hold.x : b.x; for (const s of g.sides) for (const p of s.court) { if (Math.abs(p.x - bx0) < 10) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); } }
-    const spread = hi > lo ? hi - lo : 8; const wantW = small ? Math.max(8, Math.min(12.5, spread * 0.6 + 2.5)) : Math.max(11, Math.min(17, spread + 4)); this.zoomW += (wantW - this.zoomW) * (1 - Math.exp(-2 * dt));
-    const halfW = this.zoomW / 2; const hf = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect) / 2;
-    const dist = Math.max(11.5, Math.min(30, halfW / Math.tan(hf)));
-    const lim = Math.max(halfW - 0.5, 4); const tx = Math.max(lim, Math.min(COURT_L - lim, target));
-    this.camX += (tx - this.camX) * (1 - Math.exp(-3.2 * dt));
+    const r = stepCameraFrame({ camX: this.camX, camZ: this.camZ, zoomW: this.zoomW }, {
+      ballX: hold ? hold.x : b.x, ballZ: hold ? hold.y : b.y, ctl: ctl ? { x: ctl.x, z: ctl.y } : null,
+      centroidX: cx, attackOffset: dir * 2.4, small, aspect, fov, courtL: COURT_L, dt,
+    });
+    this.camX = r.camX; this.camZ = r.camZ; this.zoomW = r.zoomW;
     const shake = this.shakeAmp > 0.02 ? (Math.random() - 0.5) * this.shakeAmp * 0.14 : 0; this.shakeAmp *= Math.pow(0.02, dt);
-    const h = 7.3 + dist * 0.12;
-    this.camera.position.set(this.camX + shake, h, 7.5 + dist * 0.96 + shake); this.camera.lookAt(this.camX, 0.8, 6.3);
+    const h = 7.3 + r.dist * 0.12;
+    this.camera.position.set(this.camX + shake, h, this.camZ + 1.2 + r.dist * 0.96 + shake); this.camera.lookAt(this.camX, 0.8, this.camZ);
     this.key.position.set(this.camX + 9, 22, 15); this.key.target.position.set(this.camX, 0, 7); this.key.target.updateMatrixWorld();
+    // 兜底：镜头拉到极限后受控球员仍出画时，给 Hud 一个边缘箭头 + 距离提示
+    this.ctlOffscreen = null;
+    if (ctl) {
+      const pt: [number, number] = [0, 0];
+      const infront = this.project(ctl.x, ctl.y, this.liftOf(ctl) + 0.9, pt);
+      const margin = 26;
+      if (!infront || pt[0] < margin || pt[0] > this.w - margin || pt[1] < margin || pt[1] > this.h - margin) {
+        let ddx: number, ddy: number;
+        if (infront) { ddx = pt[0] - this.w / 2; ddy = pt[1] - this.h / 2; }
+        else { ddx = ctl.x - this.camX; ddy = -(ctl.y - this.camZ); }
+        const bx0 = hold ? hold.x : b.x, bz0 = hold ? hold.y : b.y;
+        this.ctlOffscreen = { ang: Math.atan2(ddy, ddx), dist: Math.hypot(ctl.x - bx0, ctl.y - bz0) };
+      }
+    }
   }
 
   dispose() {
