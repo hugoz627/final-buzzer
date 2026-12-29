@@ -42,6 +42,7 @@ export class Court3D {
   private hemi!: THREE.HemisphereLight;
   private spots: THREE.SpotLight[] = [];
   private nets: { geo: THREE.BufferGeometry; base: Float32Array; hx: number }[] = [];
+  private hoopGroups: THREE.Group[] = [];
   private crowd: { mesh: THREE.InstancedMesh; head: THREE.InstancedMesh; base: { x: number; y: number; z: number; ph: number; col: number }[]; } | null = null;
   private crowdPulse = 0; private crowdBob = 0;
   private ledTex!: THREE.CanvasTexture;
@@ -98,6 +99,9 @@ export class Court3D {
     this.scene.fog = on ? new THREE.FogExp2(0x05060b, 0.042) : new THREE.Fog(0x05060b, 26, 70);
     this.renderer.shadowMap.enabled = on ? false : this.quality !== 'low';
     this.heroPxCap = on ? 1 : null;
+    // 人像镜头常常正对着某个篮筐那一侧：篮网是白色线段，在真机硬件渲染下会被抗锯齿描出清晰的
+    // 细线，从画面上方一路连到球星头顶，像提线木偶；人像舞台本来就不需要看清篮筐细节，隐藏掉。
+    for (const g of this.hoopGroups) g.visible = !on;
   }
 
   private buildArena() {
@@ -198,6 +202,7 @@ export class Court3D {
       const net = new THREE.LineSegments(ng, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); net.frustumCulled = false; g.add(net);
       this.nets.push({ geo: ng, base: arr.slice(), hx });
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; });
+      this.hoopGroups.push(g);
       this.scene.add(g);
     }
   }
