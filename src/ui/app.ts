@@ -3,13 +3,16 @@ import { WebAudio } from '../platform/web/audio';
 import { createStore } from '../platform/web/storage';
 import type { AudioSink, KeyValueStore } from '../platform/types';
 import { GAME_NAME, GAME_NAME_EN, SEASON_LENGTH_LABEL, type SeasonLength } from '../core/constants';
-import { configureNewGame, createLeague, teamOvr, teamName } from '../core/league';
+import { configureNewGame, createLeague, rosterOf, teamOvr, teamName } from '../core/league';
+import { userGameToday } from '../core/season';
+import { ovr } from '../core/player';
 import { createExperienceLeague } from '../core/experience';
 import { applyRoster, exportRoster } from '../core/roster-io';
 import { SLOTS, deleteSlot, exportSave, importSave, loadSlot, saveSlot, slotMeta, type SlotId } from '../core/save';
-import type { GameSave } from '../core/types';
+import type { GameSave, Player } from '../core/types';
 import { modal, toast, logo, table } from './widgets';
 import { renderHub } from './hub';
+import { mountHubStage, type HubStageHandle } from './hubstage';
 import { renderQuickGame } from './screens/quick';
 import { renderMini } from './screens/mini';
 import { renderRosterEditor } from './screens/rosteredit';
@@ -62,20 +65,44 @@ function latestSlot(app: App): SlotId | null {
 
 function renderTitle(app: App) {
   const last = latestSlot(app);
-  const btn = (label: string, fn: () => void, cls = '') => h('button', { class: `btn ${cls}`, onclick: () => { app.audio.unlock(); fn(); } }, label);
-  app.root.appendChild(h('div', { class: 'screen title-screen' }, h('div', { class: 'center' },
-    h('div', { class: 'logo' }, GAME_NAME), h('div', { class: 'sub' }, GAME_NAME_EN.toUpperCase()),
-    h('div', { class: 'menu-panel', style: { marginTop: '18px' } }, h('div', { class: 'menu-col' },
-      last ? btn('继续游戏', () => { const s = loadSlot(app.store, last); if (s) { app.save = s; app.slot = last; app.go('hub'); } }, 'primary big') : null,
-      btn('新游戏', () => app.go('new'), last ? '' : 'primary big'),
-      btn('体验模式（作弊 / 跳转 / 与正式存档隔离）', () => { const m = slotMeta(app.store, 'exp'); if (m) { const s = loadSlot(app.store, 'exp'); if (s) { modal('体验模式', h('p', null, '发现已有体验存档。'), [{ label: '继续体验', cls: 'primary', fn: () => { app.save = s; app.slot = 'exp'; app.go('hub'); } }, { label: '新建体验（覆盖）', fn: () => app.go('new') }, { label: '取消' }]); return; } } app.go('new'); }),
-      btn('生涯球员：自建新秀，选秀、训练、打自己的比赛', () => app.go('career')),
-      btn('快速比赛', () => app.go('quick')),
-      btn('小游戏：投篮练习 / 三分大赛', () => app.go('mini')),
-      btn('自定义名单（改队名 / 球员 / 配色 / 能力，导入导出 JSON）', () => app.go('roster')),
-      btn('存档管理 / 导入导出', () => app.go('saves')),
-      btn(app.prefs.muted ? '音效：关' : '音效：开', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); }))),
-    h('p', { class: 'muted', style: { fontSize: '12px', maxWidth: '520px', textAlign: 'center' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'))));
+  const item = (title: string, desc: string, fn: () => void, cls = '') => h('button', { class: `title-item ${cls}`, onclick: () => { app.audio.unlock(); fn(); } },
+    h('div', { class: 't' }, title), h('div', { class: 'd' }, desc));
+  const root = h('div', { class: 'screen title-screen3d' });
+  const canvas = h('canvas', { class: 'hub-stage' }) as HTMLCanvasElement;
+  const menu = h('div', { class: 'title-menu' },
+    h('div', { class: 'title-logo' }, h('div', { class: 'logo' }, GAME_NAME), h('div', { class: 'sub' }, GAME_NAME_EN.toUpperCase())),
+    last ? item('继续游戏', '回到上次的进度', () => { const s = loadSlot(app.store, last); if (s) { app.save = s; app.slot = last; app.go('hub'); } }, 'primary') : null,
+    item('新游戏', '选一支球队，开始经营', () => app.go('new'), last ? '' : 'primary'),
+    item('生涯球员', '自建新秀，选秀、训练、打自己的比赛', () => app.go('career')),
+    item('快速比赛', '不建存档，直接打一场', () => app.go('quick')),
+    item('体验模式', '作弊 / 跳转，与正式存档隔离', () => { const m = slotMeta(app.store, 'exp'); if (m) { const s = loadSlot(app.store, 'exp'); if (s) { modal('体验模式', h('p', null, '发现已有体验存档。'), [{ label: '继续体验', cls: 'primary', fn: () => { app.save = s; app.slot = 'exp'; app.go('hub'); } }, { label: '新建体验（覆盖）', fn: () => app.go('new') }, { label: '取消' }]); return; } } app.go('new'); }),
+    item('小游戏', '投篮练习 / 三分大赛', () => app.go('mini')),
+    item('自定义名单', '改队名 / 球员 / 配色 / 能力，导入导出 JSON', () => app.go('roster')),
+    item('存档管理', '导入导出', () => app.go('saves')),
+    item(app.prefs.muted ? '音效：关' : '音效：开', '', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); }),
+    h('p', { class: 'muted', style: { fontSize: '11px', marginTop: '10px' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'));
+  root.append(canvas, h('div', { class: 'title-overlay' }, menu));
+  app.root.appendChild(root);
+
+  // 3D 大厅背景：用最近一次存档的球队当家球星露出来；没有存档（全新安装）就只留静态渐变背景
+  let stage: HubStageHandle | null = null;
+  if (last && app.prefs.quality === 'high') {
+    const s = loadSlot(app.store, last);
+    if (s) {
+      const t = s.teams[s.user];
+      const roster = rosterOf(s, t).filter((p) => !p.inj || p.inj.games <= 0);
+      const byOvr = [...roster].sort((a, b) => ovr(b) - ovr(a));
+      const star = byOvr[0];
+      if (star) {
+        const mates: [Player, Player] = [byOvr[1] ?? star, byOvr[2] ?? star];
+        const ng = userGameToday(s);
+        const oppShort = ng ? s.teams[ng.h === s.user ? ng.a : ng.h].abbr : GAME_NAME;
+        stage = mountHubStage(canvas, app, { colors: t.colors, short: t.abbr, star, mates, oppShort },
+          (aspect) => (aspect < 0.9 ? { mode: 'bust', sideBias: 0 } : { mode: 'full', sideBias: 1 }));
+      }
+    }
+  }
+  (window as unknown as { __hubDispose?: () => void }).__hubDispose = () => stage?.dispose();
 }
 
 function renderNew(app: App) {

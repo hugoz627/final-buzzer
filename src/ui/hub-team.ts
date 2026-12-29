@@ -3,32 +3,35 @@ import type { HubCtx } from './hub';
 import { autoLineup, payroll, rosterOf } from '../core/league';
 import { ovr } from '../core/player';
 import { TRAIN_LABEL, type Player, type TrainFocus } from '../core/types';
-import { SALARY_CAP, TAX_LINE, ROSTER_MAX } from '../core/constants';
+import { SALARY_CAP, TAX_LINE } from '../core/constants';
 import { arenaCapacity, attendance, staffCost, ticketRevenuePerGame, upgradeCost, OWNER_GOAL_LABEL } from '../core/finance';
 import { askFor, releasePlayer, reSign, requiredSalary } from '../core/market';
-import { fmt1, fmtMoney, injPill, kv, modal, ovrBadge, pill, playerCard, table, toast, bar } from './widgets';
+import { fmtMoney, injPill, kv, modal, ovrBadge, pill, playerCard, toast, bar } from './widgets';
+import { crestEl } from './teamcrest';
 
+// 照阵容样张：左侧列表面板（首发/替补分组，精简默认列），右侧露出球星本人（见 hub.ts 的持久 3D 背景）。
+// 列精简到号码/姓名/位置/身高·年龄/综合，其余（潜力、合同、士气、场均、成长）点开球员详情看。
 export function renderRoster(ctx: HubCtx): HTMLElement {
   const { s } = ctx; const t = s.teams[s.user];
-  const wrap = h('div', { class: 'card' });
   const ps = rosterOf(s, t).sort((a, b) => ovr(b) - ovr(a));
   const pay = payroll(s, t);
-  wrap.appendChild(h('div', { class: 'row', style: { marginBottom: '8px' } },
-    h('b', null, `阵容 ${ps.length}/${ROSTER_MAX}`), pill(`薪资 ${fmtMoney(pay)}`, pay > TAX_LINE ? 'red' : pay > SALARY_CAP ? 'warn' : ''),
-    h('button', { class: 'btn small', onclick: () => { t.lineup = autoLineup(t, s.players); ctx.persist(); ctx.refresh(); } }, '自动首发')));
-  wrap.appendChild(table<Player>([
-    { head: '首发', get: (p) => (t.lineup.includes(p.id) ? '★' : ''), cls: 'c' },
-    { head: '位', get: (p) => p.pos, sort: (p) => ['PG', 'SG', 'SF', 'PF', 'C'].indexOf(p.pos) },
-    { head: '姓名', get: (p) => h('span', null, p.name, ' ', injPill(p)) },
-    { head: '龄', get: (p) => p.age, sort: (p) => p.age },
-    { head: '综合', get: (p) => ovrBadge(ovr(p)), sort: (p) => ovr(p) },
-    { head: '潜力', get: (p) => p.pot, sort: (p) => p.pot },
-    { head: '合同', get: (p) => (p.contract ? `${fmtMoney(p.contract.salary)}×${p.contract.years}` : '-'), sort: (p) => p.contract?.salary ?? 0 },
-    { head: '士气', get: (p) => Math.round(p.morale), sort: (p) => p.morale },
-    { head: '场均', get: (p) => (p.st.gp ? `${fmt1(p.st.pts / p.st.gp)}分 ${fmt1(p.st.min / p.st.gp)}′` : '-') },
-    { head: '成长', get: (p) => (p.growth ? `${p.growth.delta >= 0 ? '+' : ''}${p.growth.delta}` : '') },
-  ], ps, { onRow: (p) => openPlayer(ctx, p) }));
-  return wrap;
+  const starters = new Set(t.lineup);
+  const sorted = [...ps].sort((a, b) => Number(starters.has(b.id)) - Number(starters.has(a.id)) || ovr(b) - ovr(a));
+  const row = (p: Player) => h('div', { class: `rst-row ${starters.has(p.id) ? 'starter' : ''}`, onclick: () => openPlayer(ctx, p) },
+    h('span', { class: 'rst-num' }, String(p.num)),
+    h('span', { class: 'rst-name' }, p.name, ' ', injPill(p)),
+    h('span', { class: 'rst-pos' }, p.pos),
+    h('span', { class: 'rst-meta' }, `${p.height}cm · ${p.age}岁`),
+    ovrBadge(ovr(p)));
+  return h('div', { class: 'rst-panel' },
+    h('div', { class: 'rst-head' }, crestEl(t.abbr, t.colors, 36, t.nick), h('b', null, `${t.city}${t.nick}`), h('span', { class: 'muted' }, `共 ${ps.length} 人`)),
+    h('div', { class: 'row', style: { margin: '6px 0 10px' } },
+      pill(`薪资 ${fmtMoney(pay)}`, pay > TAX_LINE ? 'red' : pay > SALARY_CAP ? 'warn' : ''),
+      h('button', { class: 'btn small', onclick: () => { t.lineup = autoLineup(t, s.players); ctx.persist(); ctx.refresh(); } }, '自动首发')),
+    h('div', { class: 'rst-sub' }, '首发'),
+    ...sorted.filter((p) => starters.has(p.id)).map(row),
+    h('div', { class: 'rst-sub' }, '替补'),
+    ...sorted.filter((p) => !starters.has(p.id)).map(row));
 }
 
 function openPlayer(ctx: HubCtx, p: Player) {

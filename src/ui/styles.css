@@ -20,14 +20,24 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .screen { position:absolute; inset:0; overflow:auto; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .center { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100%; gap:12px; padding:20px; }
 
-/* 标题 */
-.title-screen { background:radial-gradient(1200px 600px at 50% -10%,#1d2b52 0%,#0b0f1a 60%),
-  radial-gradient(900px 420px at 50% 120%, rgba(242,106,46,.16) 0%, rgba(11,15,26,0) 60%); }
-.menu-panel { background:rgba(14,19,34,.6); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:18px;
-  backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); box-shadow:0 20px 60px rgba(0,0,0,.4); }
-.logo { font-size:clamp(40px,9vw,84px); font-weight:900; letter-spacing:.08em; background:linear-gradient(180deg,#fff,#ffb347 70%,#f26a2e); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 8px 40px rgba(242,106,46,.35); }
-.sub { letter-spacing:.5em; color:var(--mut); font-size:12px; margin-top:-8px; }
-.menu-col { display:flex; flex-direction:column; gap:10px; width:min(360px,86vw); }
+/* 标题：主场场景 + 游戏式主菜单（左侧大字菜单，右侧露出球星） */
+.title-screen3d { position:relative; height:100%; overflow:hidden;
+  background:radial-gradient(1200px 600px at 50% -10%,#1d2b52 0%,#0b0f1a 55%),
+  radial-gradient(900px 420px at 50% 120%, rgba(242,106,46,.16) 0%, rgba(11,15,26,0) 60%), #05060b; }
+.title-overlay { position:absolute; inset:0; display:flex; align-items:center; padding:4% 6%; }
+.title-menu { width:min(460px,88vw); display:flex; flex-direction:column; gap:2px; }
+.title-logo { margin-bottom:22px; }
+.logo { font-size:clamp(34px,6.4vw,64px); font-weight:900; letter-spacing:.06em; background:linear-gradient(180deg,#fff,#ffb347 70%,#f26a2e); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 8px 40px rgba(242,106,46,.35); }
+.sub { letter-spacing:.5em; color:var(--mut); font-size:12px; margin-top:-6px; }
+.title-item { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.08); cursor:pointer; padding:11px 4px; }
+.title-item .t { font-size:clamp(17px,2vw,22px); font-weight:800; color:#e8eefc; }
+.title-item .d { font-size:12px; color:#9aa5c4; margin-top:2px; }
+.title-item.primary .t { color:#ffb347; }
+@media (max-width:640px) {
+  .title-overlay { align-items:flex-end; padding:0; }
+  .title-menu { width:100%; max-height:66vh; overflow:auto; background:rgba(8,11,20,.8); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+    border-radius:18px 18px 0 0; padding:16px 18px calc(16px + env(safe-area-inset-bottom)); }
+}
 .badge-exp { display:inline-block; background:#5b1f6e; color:#f6d6ff; border:1px solid #b45ad2; border-radius:6px; padding:1px 8px; font-size:12px; font-weight:700; }
 .exp-bar { position:fixed; top:0; left:0; right:0; z-index:50; background:linear-gradient(90deg,#6a1b9a,#3f1a6e); color:#fff; text-align:center; font-size:12px; padding:2px; pointer-events:none; letter-spacing:.2em; }
 
@@ -93,20 +103,21 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .hub { position:relative; height:100%; overflow:hidden;
   background:radial-gradient(1100px 560px at 50% -8%,#1d2b52 0%,#0b0f1a 55%),#05060b; }
 .hub-stage { position:absolute; inset:0; width:100%; height:100%; display:block; }
-.hub-head { display:flex; align-items:center; gap:12px; padding:8px 14px; flex-wrap:wrap;
-  background:linear-gradient(180deg, rgba(6,9,16,.88), rgba(6,9,16,.66)); border-bottom:1px solid rgba(255,255,255,.08); position:relative; z-index:2; }
-.hub-head .tm-badge { width:12px; height:28px; border-radius:3px; }
-.hub-head .grow { flex:1; }
-.hub-body { flex:1; overflow:auto; padding:14px; position:relative; z-index:2; }
-.hub-body .card { background:rgba(18,23,39,.86); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
 .hub-main { position:absolute; inset:0; display:flex; flex-direction:column; }
-.hero-id { background:transparent; border:none; box-shadow:none; padding:4px 2px 10px; }
-.hero-id .tag { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--acc,#ffd55a); text-transform:uppercase; }
-.hero-id h2 { margin:2px 0 4px; font-size:clamp(20px,2.4vw,28px); font-weight:900; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.5); }
-.hero-id .sub { font-size:14px; color:#cfd6ea; }
-.tabs { display:flex; gap:6px; padding:6px 10px; overflow-x:auto; background:rgba(6,9,16,.74); border-bottom:1px solid rgba(255,255,255,.07); position:relative; z-index:2; }
-.tab { padding:7px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; color:var(--mut); border:1px solid transparent; }
-.tab.on { color:var(--txt); background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.18); }
+.hub-topbar { pointer-events:auto; display:flex; align-items:center; gap:10px; padding:8px 14px; flex-wrap:wrap;
+  background:linear-gradient(180deg, rgba(6,9,16,.9), rgba(6,9,16,.55)); position:relative; z-index:2; }
+.hub-topbar .tm-badge { width:10px; height:24px; border-radius:3px; }
+.hub-topbar .grow { flex:1; }
+.hub-topbar b { font-size:15px; }
+.hub-nav { pointer-events:auto; display:flex; gap:2px; padding:8px 14px 0; overflow-x:auto; position:relative; z-index:2;
+  scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg,#000 94%,transparent); mask-image:linear-gradient(90deg,#000 94%,transparent); }
+.hub-nav::-webkit-scrollbar { display:none; }
+.hub-nav span { flex:0 0 auto; font-size:13px; font-weight:700; letter-spacing:.3px; padding:7px 13px; color:#cdd3e6; opacity:.62; border-bottom:2px solid transparent; white-space:nowrap; cursor:pointer; }
+.hub-nav span.on { opacity:1; color:#fff; border-color:var(--acc,#ffd55a); }
+.hub-body { flex:1; overflow:auto; padding:14px; position:relative; z-index:2; }
+.hub-body .card { background:rgba(14,18,31,.94); }
+.hub-hero { flex:1; position:relative; z-index:2; overflow:hidden; }
+.ovw-band.clickable { cursor:pointer; }
 .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
 .kv { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--line); font-size:14px; } .kv:last-child { border:0; }
 .bar { height:8px; background:#222c46; border-radius:5px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--acc2); }
@@ -172,7 +183,7 @@ input[type=text], input[type=number], select, textarea { background:var(--bg3); 
 .ovw-mu-secondary { display:flex; gap:8px; }
 .ovw-mu-secondary .btn { flex:1; }
 
-.ovw-band { pointer-events:auto; display:flex; gap:1px; background:rgba(0,0,0,.3); }
+.ovw-band { pointer-events:auto; position:absolute; left:0; right:0; bottom:0; display:flex; gap:1px; background:rgba(0,0,0,.3); }
 .ovw-band > div { flex:1; min-width:0; padding:10px 14px 12px; background:linear-gradient(0deg, rgba(6,8,14,.88), rgba(6,8,14,.58)); }
 /* 用直接子代选择器，不然数字外层 .ovw-num 的 <span> 也会被下面那条「标签」规则改小 */
 .ovw-band > div > b { display:block; font-size:21px; font-weight:800; color:#fff; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

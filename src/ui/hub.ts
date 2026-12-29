@@ -1,10 +1,12 @@
 import { h, clear } from './dom';
 import type { App } from './app';
 import { OWNER_GOAL_LABEL } from '../core/finance';
-import { payroll, rosterOf, teamName } from '../core/league';
+import { payroll, rosterOf, teamName, teamOvr } from '../core/league';
 import { PHASE_LABEL, type GameSave, type Player, type SchedGame, type Team } from '../core/types';
 import { ovr } from '../core/player';
-import { SALARY_CAP, TAX_LINE } from '../core/constants';
+import { GAME_NAME, SALARY_CAP, TAX_LINE } from '../core/constants';
+import { CONF_NAME } from '../core/names';
+import { crestEl } from './teamcrest';
 import { mountHubStage, type HubFrameSpec, type HubStageHandle } from './hubstage';
 import { advanceDay, finishDay, finishDraftPhase, rngOf, rosterIssues, standings, startCamp, startNextSeason, userGameToday, userSeriesToday, saveRng } from '../core/season';
 import { applyEventChoice } from '../core/events';
@@ -36,12 +38,14 @@ export function renderHub(app: App) {
   const root = h('div', { class: 'hub' });
   const canvas = h('canvas', { class: 'hub-stage' }) as HTMLCanvasElement;
   const main = h('div', { class: 'hub-main' });
-  const head = h('div', { class: 'hub-head' });
-  const tabs = h('div', { class: 'tabs', role: 'tablist' });
-  const body = h('div', { class: 'hub-body' });
-  main.append(head, tabs, body);
+  const topbar = h('div', { class: 'hub-topbar' });
+  const nav = h('div', { class: 'hub-nav', role: 'tablist' });
+  const content = h('div', { class: 'hub-body' });
+  main.append(topbar, nav, content);
   root.append(canvas, main);
   app.root.appendChild(root);
+  // 总览/阵容是人像门面页，铺满剩余空间、不滚动；其余是表格/列表页，正常滚动
+  const HERO_TABS = new Set(['overview', 'roster']);
 
   // 3D 主场大厅背景：用当前阵容里能力最高的球员当常驻人像，切 tab 不重建，只换镜头构图
   const t0 = s.teams[s.user];
@@ -49,17 +53,21 @@ export function renderHub(app: App) {
   const byOvr0 = [...roster0].sort((a, b) => ovr(b) - ovr(a));
   const star0 = byOvr0[0];
   let hubStage: HubStageHandle | null = null;
-  // 总览用较近的半身构图当门面；其余都是表格/列表为主的页面，人像必须收到不挡数据的远景——
-  // 阵容页原先用样张那套近景人像，实测在真实的全列数据表上方会把行文字糊住（截图里号码"47"
-  // 整个盖住好几行），表格宽度和样张那套简化列表完全不是一个量级，不能照搬近景构图。
-  const frameResolver = (aspect: number): HubFrameSpec => (tab === 'overview' ? { mode: 'half', sideBias: aspect < 0.9 ? 0 : -1 }
+  // 总览半身门面构图；阵容现在表格宽度收窄到样张那样的左侧列表（见 renderRoster/样张布局），
+  // 右侧留给人像，所以也用样张那套近景构图；其余表格/列表页人像收到不挡数据的远景。
+  const frameResolver = (aspect: number): HubFrameSpec => (s.career ? { mode: 'full', sideBias: 1 }
+    : tab === 'overview' ? { mode: 'half', sideBias: aspect < 0.9 ? 0 : -1 }
+    : tab === 'roster' ? { mode: aspect < 0.9 ? 'bust' : 'full', sideBias: aspect < 0.9 ? 0 : 1 }
     : { mode: 'full', sideBias: 1 });
+  // 没有下一场（赛季间歇/选秀/自由市场等）时灯带不显示对手，显示本队口号
+  const ng0 = userGameToday(s);
+  const oppShort0 = ng0 ? s.teams[ng0.h === s.user ? ng0.a : ng0.h].abbr : GAME_NAME;
   // 中低画质（含手机默认档）退回静态背景：经营页会连续两次建 3D 场景（先大厅、进比赛前再建一次），
   // 软件渲染下两次 shader 编译叠在一起很容易把加载时间顶到十几秒以上，拖慢的是经营功能而不是比赛体验，
   // 所以只在高画质时才挂常驻人像，中低画质用 CSS 静态背景（见 styles.css 的 .hub 渐变兜底）。
   if (star0 && app.prefs.quality === 'high') {
     const mates0: [Player, Player] = [byOvr0[1] ?? star0, byOvr0[2] ?? star0];
-    hubStage = mountHubStage(canvas, app, { colors: t0.colors, short: t0.abbr, star: star0, mates: mates0 }, frameResolver);
+    hubStage = mountHubStage(canvas, app, { colors: t0.colors, short: t0.abbr, star: star0, mates: mates0, oppShort: oppShort0 }, frameResolver);
   }
   (window as unknown as { __hubDispose?: () => void }).__hubDispose = () => hubStage?.dispose();
 
@@ -86,28 +94,30 @@ export function renderHub(app: App) {
   };
 
   function draw() {
-    clear(head); clear(tabs); clear(body);
+    clear(topbar); clear(nav); clear(content);
     const t = s.teams[s.user];
     const pay = payroll(s, t);
     if (s.career) {
       const cp = s.players[s.career.pid];
-      head.append(
+      topbar.append(
         h('button', { class: 'btn small', onclick: () => { app.persist(); app.go('title'); } }, '☰ 主菜单'),
         h('span', { class: 'tm-badge', style: { background: t.colors[0] } }),
-        h('div', null, h('b', { style: { fontSize: '17px' } }, `${cp.name} · ${teamName(t)}`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${s.y} 赛季 · ${PHASE_LABEL[s.phase]}${s.phase === 'regular' ? ` 第 ${Math.min(s.day + 1, seasonLenOf(s))} 天` : ''} · 生涯模式`)),
-        h('span', { class: 'pill' }, `战绩 ${t.rec.w}-${t.rec.l}`), h('span', { class: 'pill' }, `教练信任 ${Math.round(s.career.coachEval)}`), h('span', { class: 'pill' }, cp.contract ? `合同 ${fmtMoney(cp.contract.salary)} × ${cp.contract.years}年` : '无合同'), h('span', { class: 'grow' }));
-    } else head.append(
-      h('button', { class: 'btn small', onclick: () => { app.persist(); app.go('title'); } }, '☰ 主菜单'),      h('span', { class: 'tm-badge', style: { background: t.colors[0] } }),
-      h('div', null, h('b', { style: { fontSize: '17px' } }, teamName(t)), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${s.y} 赛季 · ${PHASE_LABEL[s.phase]}${s.phase === 'regular' ? ` 第 ${Math.min(s.day + 1, s.sched.length ? seasonLenOf(s) : 0)}/${seasonLenOf(s)} 天` : ''}`)),
+        h('div', null, h('b', null, `${cp.name} · ${teamName(t)}`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${s.y} 赛季 · ${PHASE_LABEL[s.phase]}${s.phase === 'regular' ? ` 第 ${Math.min(s.day + 1, seasonLenOf(s))} 天` : ''} · 生涯模式`)),
+        h('span', { class: 'grow' }),
+        h('span', { class: 'pill' }, `战绩 ${t.rec.w}-${t.rec.l}`), h('span', { class: 'pill' }, `教练信任 ${Math.round(s.career.coachEval)}`));
+    } else topbar.append(
+      h('button', { class: 'btn small', onclick: () => { app.persist(); app.go('title'); } }, '☰ 主菜单'), h('span', { class: 'tm-badge', style: { background: t.colors[0] } }),
+      h('div', null, h('b', null, teamName(t)), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${s.y} 赛季 · ${PHASE_LABEL[s.phase]}${s.phase === 'regular' ? ` 第 ${Math.min(s.day + 1, s.sched.length ? seasonLenOf(s) : 0)}/${seasonLenOf(s)} 天` : ''}`)),
+      h('span', { class: 'badge-exp', style: { display: s.mode === 'experience' ? '' : 'none' } }, '体验模式'),
+      h('span', { class: 'grow' }),
       h('span', { class: 'pill' }, `战绩 ${t.rec.w}-${t.rec.l}`),
       h('span', { class: `pill ${pay > TAX_LINE ? 'red' : pay > SALARY_CAP ? 'warn' : ''}`, title: `工资帽 ${fmtMoney(SALARY_CAP)}，奢侈税线 ${fmtMoney(TAX_LINE)}` }, `薪资 ${fmtMoney(pay)} / 帽 ${fmtMoney(SALARY_CAP)}`),
-      h('span', { class: 'pill' }, `资金 ${fmtMoney(t.fin.cash)}`),
-      h('span', { class: 'badge-exp', style: { display: s.mode === 'experience' ? '' : 'none' } }, '体验模式'),
-      h('span', { class: 'grow' }));
+      h('span', { class: 'pill' }, `资金 ${fmtMoney(t.fin.cash)}`));
     const list = s.career ? CAREER_TABS : s.mode === 'experience' ? [...TABS.slice(0, 9), ['exp', '体验'] as [string, string], TABS[9]] : TABS;
-    for (const [k, label] of list) tabs.appendChild(h('div', { class: `tab ${tab === k ? 'on' : ''}`, role: 'tab', onclick: () => ctx.go(k) }, label));
+    for (const [k, label] of list) nav.appendChild(h('span', { class: tab === k ? 'on' : '', role: 'tab', onclick: () => ctx.go(k) }, label));
     const view = s.career ? ({ overview: renderCareerOverview, train: renderCareerTrain, stats: renderCareerStats, contract: renderCareerContract, team: renderCareerTeam, schedule: renderSchedule, history: renderHistory, system: renderSystem } as Record<string, (c: HubCtx) => HTMLElement>)[tab] ?? renderCareerOverview : { overview: renderOverview, roster: renderRoster, tactics: renderTactics, schedule: renderSchedule, trade: renderTrade, fa: renderFA, draft: renderDraft, finance: renderFinance, history: renderHistory, system: renderSystem, exp: renderExperience }[tab] ?? renderOverview;
-    body.appendChild(view(ctx));
+    content.className = (!s.career && HERO_TABS.has(tab)) ? 'hub-hero' : 'hub-body';
+    content.appendChild(view(ctx));
     hubStage?.setResolver(frameResolver);
     app.expBar();
   }
@@ -116,110 +126,141 @@ export function renderHub(app: App) {
 
 const seasonLenOf = (s: GameSave) => ({ short: 22, standard: 58, full: 82 })[s.settings.seasonLength];
 
-// ============ 总览 ============
+// ============ 总览：照样张版式——球星露出、名牌、下一场面板、信息带 ============
 function renderOverview(ctx: HubCtx): HTMLElement {
-  const { s, app } = ctx;
+  const { s } = ctx;
   const t = s.teams[s.user];
-  const box = h('div', { class: 'grid' });
   const star = [...rosterOf(s, t).filter((p) => !p.inj || p.inj.games <= 0)].sort((a, b) => ovr(b) - ovr(a))[0];
-  if (star) box.appendChild(h('div', { class: 'card hero-id', style: { gridColumn: '1 / -1' } },
-    h('div', { class: 'tag' }, '当家球星'), h('h2', null, star.name), h('div', { class: 'sub' }, `${star.pos} · ${star.height}cm · 综合 ${ovr(star)}`)));
-  box.appendChild(actionCard(ctx));
-  // 事件
-  if (s.events.length) {
-    box.appendChild(h('div', { class: 'card' }, h('h3', null, `更衣室事件（${s.events.length}）`), ...s.events.map((ev) => h('div', { style: { marginBottom: '12px' } },
-      h('b', null, ev.title), h('p', { class: 'muted' }, ev.body),
-      h('div', { class: 'col', style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, ...ev.options.map((o) => h('button', { class: 'btn', title: o.hint, onclick: () => { const m = applyEventChoice(s, ev.id, o.id); ctx.persist(); toast(m || '已处理'); ctx.refresh(); } }, h('b', null, o.label), h('div', { class: 'muted', style: { fontSize: '12px' } }, o.hint))))))));
+  const overlay = h('div', { class: 'ovw-overlay' },
+    star ? h('div', { class: 'ovw-nameplate' },
+      h('div', { class: 'tag' }, '当家球星'), h('h2', null, star.name),
+      h('div', { class: 'sub' }, h('span', { class: 'ovw-num' }, `${star.pos} · ${star.height}cm`), ' · 综合 ', h('span', { class: 'ovw-num' }, String(ovr(star))))) : null,
+    overviewBand(ctx));
+  return h('div', null, overlay, matchupPanel(ctx));
+}
+
+function overviewBand(ctx: HubCtx): HTMLElement {
+  const { s } = ctx; const t = s.teams[s.user];
+  const w10 = t.rec.last10.filter((x) => x).length;
+  const pay = payroll(s, t);
+  const healthy = rosterOf(s, t).filter((p) => !p.inj);
+  const hurt = rosterOf(s, t).length - healthy.length;
+  return h('div', { class: 'ovw-band clickable', onclick: () => openOverviewDrawer(ctx), title: '查看更多：更衣室事件、球队状态、排名、新闻' },
+    h('div', null, h('div', { class: 'ovw-form' }, ...t.rec.last10.map((w) => h('i', { class: w ? 'win' : 'loss' }))), h('span', null, `近 10 场 ${w10} 胜 ${10 - w10} 负`)),
+    h('div', null, h('b', null, fmtMoney(pay)), h('span', null, `薪资 / 帽 ${fmtMoney(SALARY_CAP)}${pay > TAX_LINE ? '（超奢侈税）' : pay > SALARY_CAP ? '（超帽）' : ''}`)),
+    h('div', null, h('b', null, hurt > 0 ? `伤病 ${hurt} 人` : '全员健康'), h('span', null, '伤病情况')),
+    h('div', null, h('b', null, OWNER_GOAL_LABEL[t.owner.goal]), h('span', null, `老板目标 · 信任 ${Math.round(t.owner.trust)}`)));
+}
+
+function muTeam(tm: Team): HTMLElement {
+  return h('div', { class: 'ovw-mu-team' }, crestEl(tm.abbr, tm.colors, 52, tm.nick), h('b', null, teamName(tm)), h('span', { class: 'ovw-num' }, `${tm.rec.w}-${tm.rec.l}`));
+}
+const appendAll = (el: HTMLElement, ...kids: (Node | null)[]) => { for (const k of kids) if (k) el.appendChild(k); };
+
+// 下一场/当前阶段面板：不同阶段换不同主按钮，和老的 actionCard 逻辑一一对应，只是外观换成样张的卡片
+function matchupPanel(ctx: HubCtx): HTMLElement {
+  const { s } = ctx; const t = s.teams[s.user];
+  const phase = s.phase;
+  const issues = rosterIssues(s);
+  const panel = h('div', { class: 'ovw-matchup' });
+  const primary = (label: string, fn: () => void) => h('button', { class: 'btn primary big', onclick: fn }, label);
+  const sec = (label: string, fn: () => void) => h('button', { class: 'btn', onclick: fn }, label);
+  const simToday = () => ctx.busy('模拟中', () => { advanceDay(s, false); return true; });
+  if (phase === 'preseason') {
+    appendAll(panel, h('div', { class: 'ovw-mu-label' }, `${s.y} 赛季季前`),
+      h('div', { class: 'ovw-mu-sub' }, '检查阵容、首发、战术和训练计划，准备好后开始常规赛。'),
+      issues.length ? h('div', { class: 'ovw-mu-sub bad' }, issues.join(' ')) : null,
+      h('div', { class: 'ovw-mu-actions' }, primary('开始常规赛', () => { if (issues.length) { toast(issues[0]); return; } s.phase = 'regular'; ctx.persist(); ctx.refresh(); })));
+  } else if (phase === 'regular') {
+    const g = userGameToday(s);
+    const opp = g ? s.teams[g.h === s.user ? g.a : g.h] : null;
+    const rank = s.teams.map((x) => ({ id: x.id, v: teamOvr(s, x) })).sort((a, b) => b.v - a.v).findIndex((x) => x.id === t.id) + 1;
+    const conf = standings(s, t.conf as 0 | 1); const rankInConf = conf.indexOf(t) + 1;
+    panel.append(h('div', { class: 'ovw-mu-label' }, g ? `第 ${s.day + 1} 天 · ${g.h === s.user ? '主场' : '客场'}` : `第 ${s.day + 1} 天 · 轮休`));
+    if (opp) panel.append(
+      h('div', { class: 'ovw-mu-row' }, muTeam(t), h('div', { class: 'ovw-mu-vs' }, 'VS'), muTeam(opp)),
+      h('div', { class: 'ovw-mu-sub' }, '联盟实力第 ', h('span', { class: 'ovw-num' }, String(rank)), ` · ${CONF_NAME[t.conf]}第 `, h('span', { class: 'ovw-num' }, String(rankInConf))),
+      h('div', { class: 'ovw-mu-actions' }, primary('亲自上场', () => ctx.launchLive('play')), h('div', { class: 'ovw-mu-secondary' }, sec('执教', () => ctx.launchLive('coach')), sec('模拟', simToday))));
+    else panel.append(h('div', { class: 'ovw-mu-sub' }, '今天没有排定的比赛。'), h('div', { class: 'ovw-mu-actions' }, primary('模拟一天', simToday)));
+    if (issues.length) panel.append(h('div', { class: 'ovw-mu-sub bad' }, issues.join(' ')));
+  } else if (phase === 'playin' || phase === 'playoffs') {
+    const u = userSeriesToday(s); const po = s.playoffs!;
+    panel.append(h('div', { class: 'ovw-mu-label' }, phase === 'playin' ? '附加赛' : `季后赛 · ${['', '首轮', '分区半决赛', '分区决赛', '总决赛'][po.round] ?? ''}`));
+    if (u) {
+      const sr = u.sr; const opp = s.teams[sr.hi === s.user ? sr.lo : sr.hi];
+      panel.append(h('div', { class: 'ovw-mu-row' }, muTeam(t), h('div', { class: 'ovw-mu-vs' }, 'VS'), muTeam(opp)),
+        h('div', { class: 'ovw-mu-sub' }, sr.need === 1 ? '单场淘汰' : `大比分 ${sr.hi === s.user ? sr.hiW : sr.loW}:${sr.hi === s.user ? sr.loW : sr.hiW}`, ` · 本场${u.home === s.user ? '主场' : '客场'}`),
+        h('div', { class: 'ovw-mu-actions' }, primary('亲自上场', () => ctx.launchLive('play')), h('div', { class: 'ovw-mu-secondary' }, sec('执教', () => ctx.launchLive('coach')), sec('模拟', simToday))));
+    } else panel.append(h('div', { class: 'ovw-mu-sub' }, '你的球队没有比赛（已出局或未晋级）。可以继续观看联赛进程。'), h('div', { class: 'ovw-mu-actions' }, primary('模拟一天', simToday)));
+  } else if (phase === 'draft') {
+    const d = s.draft;
+    panel.append(h('div', { class: 'ovw-mu-label' }, `${s.y} 选秀`),
+      h('div', { class: 'ovw-mu-sub' }, d && !d.done ? '前往「选秀」页逐顺位选人，或自动完成。' : '选秀已结束。'),
+      h('div', { class: 'ovw-mu-actions' }, primary('进入选秀', () => ctx.go('draft')), h('div', { class: 'ovw-mu-secondary' }, sec('自动完成选秀', () => { finishDraftPhase(s); ctx.persist(); ctx.refresh(); }))));
+  } else if (phase === 'freeagency') {
+    const expiring = rosterOf(s, t).filter((p) => (p.contract?.years ?? 1) <= 0);
+    panel.append(h('div', { class: 'ovw-mu-label' }, `自由市场 · 第 ${s.day} 天`),
+      h('div', { class: 'ovw-mu-sub' }, `合同到期待续约：${expiring.length} 人。阵容 ${t.roster.length} 人（需要 13–15）。`),
+      h('div', { class: 'ovw-mu-actions' }, primary('去签约 / 续约', () => ctx.go('fa')),
+        h('div', { class: 'ovw-mu-secondary' }, sec('模拟 7 天', () => simFaDays(ctx, 7)), sec('进入训练营', () => {
+          const go = () => { startCamp(s); ctx.persist(); ctx.refresh(); };
+          if (issues.length) modal('阵容人数异常', h('p', null, `${issues.join(' ')} 点击确认将自动处理（补签最低薪球员 / 裁掉最弱球员）。`), [{ label: '自动处理并继续', cls: 'primary', fn: () => { autoFillUser(s); go(); } }, { label: '返回' }]);
+          else if (expiring.length) modal('还有合同到期球员', h('p', null, `${expiring.map((p) => p.name).join('、')} 尚未续约，进入训练营后将离队。`), [{ label: '仍然继续', fn: go }, { label: '返回' }]);
+          else go();
+        }))));
+  } else if (phase === 'camp') {
+    panel.append(h('div', { class: 'ovw-mu-label' }, '训练营'),
+      h('div', { class: 'ovw-mu-sub' }, '球员完成了一年的成长。点开球员可以看到成长的原因。'),
+      h('div', { class: 'ovw-mu-actions' }, primary('开始新赛季', () => { if (s.flags.fired) { handleFired(ctx); return; } startNextSeason(s); ctx.persist(); ctx.go('overview'); }), h('div', { class: 'ovw-mu-secondary' }, sec('查看成长', () => ctx.go('roster')))));
   }
-  // 老板与球队状态
+  return panel;
+}
+
+// 信息带点开的抽屉：更衣室事件、球队状态、排名、新闻，以及放不下的辅助快进操作
+function openOverviewDrawer(ctx: HubCtx) {
+  const { s } = ctx; const t = s.teams[s.user];
+  const box = h('div', { class: 'grid' });
+  const chooseEvent = (ev: GameSave['events'][number], o: GameSave['events'][number]['options'][number]) => {
+    const m = applyEventChoice(s, ev.id, o.id); ctx.persist(); toast(m || '已处理');
+    document.querySelectorAll('.modal-bg').forEach((e) => e.remove()); ctx.refresh();
+  };
+  const eventCard = (ev: GameSave['events'][number]) => h('div', { style: { marginBottom: '12px' } },
+    h('b', null, ev.title), h('p', { class: 'muted' }, ev.body),
+    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, ...ev.options.map((o) => h('button', { class: 'btn', title: o.hint, onclick: () => chooseEvent(ev, o) }, h('b', null, o.label), h('div', { class: 'muted', style: { fontSize: '12px' } }, o.hint)))));
+  if (s.events.length) box.appendChild(h('div', { class: 'card', style: { gridColumn: '1 / -1' } }, h('h3', null, `更衣室事件（${s.events.length}）`), ...s.events.map(eventCard)));
   box.appendChild(h('div', { class: 'card' }, h('h3', null, '球队状态'),
     kv('老板目标', OWNER_GOAL_LABEL[t.owner.goal]), kv('老板信任', `${Math.round(t.owner.trust)}/100`), kv('球迷热度', `${Math.round(t.fin.fans)}`),
     kv('教练评级', `${t.coachRating}`), kv('近 10 场', `${t.rec.last10.filter((x) => x).length} 胜 ${t.rec.last10.filter((x) => !x).length} 负`), kv('连胜/连败', t.rec.streak >= 0 ? `${t.rec.streak} 连胜` : `${-t.rec.streak} 连败`),
     kv('上季盈亏', fmtMoney(t.fin.lastProfit)),
     (() => { const inj = rosterOf(s, t).filter((p) => p.inj); return inj.length ? h('div', { style: { marginTop: '6px' } }, h('b', null, '伤病：'), ...inj.map((p) => h('div', { class: 'muted' }, `${p.name} · ${p.inj!.name} · ${p.inj!.games} 场`))) : h('div', { class: 'muted' }, '无伤病'); })()));
-  // 排名
   const conf = standings(s, t.conf).slice(0, 8);
   box.appendChild(h('div', { class: 'card' }, h('h3', null, t.conf === 0 ? '东部排名' : '西部排名'), table<Team>([
     { head: '#', get: (r) => String(conf.indexOf(r) + 1) }, { head: '球队', get: (r) => h('span', null, logo(r, 18), ' ', teamName(r)) }, { head: '胜', get: (r) => r.rec.w }, { head: '负', get: (r) => r.rec.l },
   ], conf, { rowCls: (r) => (r.id === t.id ? 'me' : '') })));
-  box.appendChild(h('div', { class: 'card' }, h('h3', null, '新闻'), ...(s.news.slice(0, 10).map((n) => h('div', { class: 'news-item' }, h('span', { class: 'muted' }, `${n.y}·${n.day} `), n.text))), s.news.length ? null : h('p', { class: 'muted' }, '暂无')));
-  void app;
-  return box;
+  box.appendChild(h('div', { class: 'card', style: { gridColumn: '1 / -1' } }, h('h3', null, '新闻'), ...(s.news.slice(0, 10).map((n) => h('div', { class: 'news-item' }, h('span', { class: 'muted' }, `${n.y}·${n.day} `), n.text))), s.news.length ? null : h('p', { class: 'muted' }, '暂无')));
+  extraActions(ctx, box);
+  modal('球队详情', box, [{ label: '关闭' }]);
 }
 
-function actionCard(ctx: HubCtx): HTMLElement {
+// 总览动作面板位置有限，放不下的快进/提醒挪到这里（不是丢掉功能）
+function extraActions(ctx: HubCtx, box: HTMLElement) {
   const { s } = ctx;
-  const t = s.teams[s.user];
-  const card = h('div', { class: 'card', style: { gridColumn: '1 / -1' } });
-  const sim = (label: string, until: () => boolean, cap = 400, cls = '') => h('button', { class: `btn ${cls}`, onclick: () => {
-    let n = 0;
-    ctx.busy(label, () => { if (until() || n++ >= cap) return true; advanceDay(s, false); return until(); });
+  const sim = (label: string, until: () => boolean, cap = 400) => h('button', { class: 'btn', onclick: () => {
+    document.querySelectorAll('.modal-bg').forEach((e) => e.remove());
+    let n = 0; ctx.busy(label, () => { if (until() || n++ >= cap) return true; advanceDay(s, false); return until(); });
   } }, label);
-  const phase = s.phase;
-  const userGame = userGameToday(s);
-  const issues = rosterIssues(s);
-  if (phase === 'preseason') {
-    card.append(h('h3', null, `${s.y} 赛季季前`), h('p', { class: 'muted' }, '检查阵容、首发、战术和训练计划；准备好后开始常规赛。'),
-      h('button', { class: 'btn primary big', onclick: () => { if (issues.length) { toast(issues[0]); return; } s.phase = 'regular'; ctx.persist(); ctx.refresh(); } }, '开始常规赛'));
-    if (issues.length) card.appendChild(h('p', { class: 'bad' }, issues.join(' ')));
-  } else if (phase === 'regular') {
-    const g = userGame;
-    const opp = g ? s.teams[g.h === s.user ? g.a : g.h] : null;
-    card.appendChild(h('h3', null, g ? `第 ${s.day + 1} 天：${g.h === s.user ? '主场' : '客场'} ${opp ? teamName(opp) : ''}` : `第 ${s.day + 1} 天`));
-    if (opp) card.appendChild(h('div', { class: 'row' }, logo(t, 34), h('b', null, 'VS'), logo(opp, 34), h('span', { class: 'muted' }, `对手战绩 ${opp.rec.w}-${opp.rec.l} · ${opp.strategy === 'contend' ? '争冠' : opp.strategy === 'rebuild' ? '重建' : '中游'}`)));
-    card.appendChild(h('div', { class: 'row', style: { marginTop: '10px' } },
-      h('button', { class: 'btn primary big', onclick: () => ctx.launchLive('play') }, '亲自上场'),
-      h('button', { class: 'btn big', onclick: () => ctx.launchLive('coach') }, '场边执教'),
-      h('button', { class: 'btn big', onclick: () => ctx.busy('模拟中', () => { advanceDay(s, false); return true; }) }, '快速模拟本场')));
+  if (s.phase === 'regular') {
     const d0 = s.day;
-    card.appendChild(h('div', { class: 'row', style: { marginTop: '8px' } },
-      sim('模拟一周', () => s.phase !== 'regular' || s.day >= d0 + 7, 8),
-      s.day < s.tradeDeadlineDay ? sim('模拟到交易截止日', () => s.phase !== 'regular' || s.day >= s.tradeDeadlineDay, 200) : null,
-      sim('模拟到常规赛结束', () => s.phase !== 'regular', 200)));
-    if (s.day < s.tradeDeadlineDay) card.appendChild(h('p', { class: 'muted' }, `交易截止日：第 ${s.tradeDeadlineDay} 天（还有 ${s.tradeDeadlineDay - s.day} 天）`)); else card.appendChild(h('p', { class: 'muted' }, '交易截止日已过。'));
-    if (issues.length) card.appendChild(h('p', { class: 'bad' }, issues.join(' ')));
-  } else if (phase === 'playin' || phase === 'playoffs') {
-    const u = userSeriesToday(s);
-    const po = s.playoffs!;
-    card.appendChild(h('h3', null, phase === 'playin' ? '附加赛' : `季后赛 · ${['', '首轮', '分区半决赛', '分区决赛', '总决赛'][po.round] ?? ''}`));
-    if (u) {
-      const sr = u.sr; const opp = s.teams[sr.hi === s.user ? sr.lo : sr.hi];
-      card.appendChild(h('p', null, `对手 ${teamName(opp)} · ${sr.need === 1 ? '单场淘汰' : `大比分 ${sr.hi === s.user ? sr.hiW : sr.loW}:${sr.hi === s.user ? sr.loW : sr.hiW}`} · 本场${u.home === s.user ? '主场' : '客场'}`));
-      card.appendChild(h('div', { class: 'row' },
-        h('button', { class: 'btn primary big', onclick: () => ctx.launchLive('play') }, '亲自上场'), h('button', { class: 'btn big', onclick: () => ctx.launchLive('coach') }, '场边执教'),
-        h('button', { class: 'btn big', onclick: () => ctx.busy('模拟中', () => { advanceDay(s, false); return true; }) }, '快速模拟本场')));
-    } else {
-      card.appendChild(h('p', { class: 'muted' }, '你的球队没有比赛（已出局或未晋级）。可以继续观看联赛进程。'));
-      card.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => ctx.busy('模拟中', () => { advanceDay(s, false); return true; }) }, '模拟一天'),
-        sim('模拟到本阶段结束', () => s.phase === 'draft', 60, 'primary')));
-    }
-    if (u) card.appendChild(h('div', { class: 'row', style: { marginTop: '8px' } }, sim('模拟到赛季结束', () => s.phase === 'draft', 60)));
-  } else if (phase === 'draft') {
-    const d = s.draft;
-    card.append(h('h3', null, `${s.y} 选秀`), h('p', { class: 'muted' }, d && !d.done ? '前往「选秀」页逐顺位选人，或自动完成。' : '选秀已结束。'),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => ctx.go('draft') }, '进入选秀'),
-        h('button', { class: 'btn', onclick: () => { finishDraftPhase(s); ctx.persist(); ctx.refresh(); } }, '自动完成选秀并进入自由市场')));
-    seasonSummaryCard(ctx, card);
-  } else if (phase === 'freeagency') {
-    const expiring = rosterOf(s, t).filter((p) => (p.contract?.years ?? 1) <= 0);
-    card.append(h('h3', null, `自由市场（第 ${s.day} 天）`),
-      h('p', { class: 'muted' }, `合同到期待续约：${expiring.length} 人。到期未续约的球员在进入训练营时离队。阵容 ${t.roster.length} 人（需要 13–15）。`),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => ctx.go('fa') }, '去签约 / 续约'),
-        h('button', { class: 'btn', onclick: () => simFaDays(ctx, 7) }, '模拟 7 天'),
-        h('button', { class: 'btn', onclick: () => {
-          const go = () => { startCamp(s); ctx.persist(); ctx.refresh(); };
-          if (issues.length) modal('阵容人数异常', h('p', null, `${issues.join(' ')} 点击确认将自动处理（补签最低薪球员 / 裁掉最弱球员）。`), [{ label: '自动处理并继续', cls: 'primary', fn: () => { autoFillUser(s); go(); } }, { label: '返回' }]);
-          else if (expiring.length) modal('还有合同到期球员', h('p', null, `${expiring.map((p) => p.name).join('、')} 尚未续约，进入训练营后将离队。`), [{ label: '仍然继续', fn: go }, { label: '返回' }]);
-          else go();
-        } }, '进入训练营')));
-  } else if (phase === 'camp') {
-    card.append(h('h3', null, '训练营'), h('p', { class: 'muted' }, '球员完成了一年的成长。点开球员可以看到成长的原因（年龄、训练、出场、导师、运气）。'),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => ctx.go('roster') }, '查看成长'), h('button', { class: 'btn primary big', onclick: () => {
-        if (s.flags.fired) { handleFired(ctx); return; }
-        startNextSeason(s); ctx.persist(); ctx.go('overview');
-      } }, '开始新赛季')));
+    box.appendChild(h('div', { class: 'card', style: { gridColumn: '1 / -1' } }, h('h3', null, '快进'),
+      h('div', { class: 'row' }, sim('模拟一周', () => s.phase !== 'regular' || s.day >= d0 + 7, 8),
+        s.day < s.tradeDeadlineDay ? sim('模拟到交易截止日', () => s.phase !== 'regular' || s.day >= s.tradeDeadlineDay, 200) : null,
+        sim('模拟到常规赛结束', () => s.phase !== 'regular', 200)),
+      s.day < s.tradeDeadlineDay ? h('p', { class: 'muted' }, `交易截止日：第 ${s.tradeDeadlineDay} 天（还有 ${s.tradeDeadlineDay - s.day} 天）`) : h('p', { class: 'muted' }, '交易截止日已过。')));
+  } else if ((s.phase === 'playin' || s.phase === 'playoffs') && userSeriesToday(s)) {
+    box.appendChild(h('div', { class: 'card', style: { gridColumn: '1 / -1' } }, h('h3', null, '快进'), h('div', { class: 'row' }, sim('模拟到赛季结束', () => s.phase === 'draft', 60))));
+  } else if (s.phase === 'draft') {
+    seasonSummaryCard(ctx, box);
   }
-  return card;
 }
 
 function seasonSummaryCard(ctx: HubCtx, card: HTMLElement) {
