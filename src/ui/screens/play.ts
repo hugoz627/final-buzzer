@@ -10,6 +10,7 @@ import { bestPassTarget, chooseInboundTarget } from '../../core/live/ai';
 import type { LP, LiveEvent } from '../../core/live/model';
 import { commentary } from '../commentary';
 import { ovrOf } from '../../core/ability';
+import { crestEl } from '../teamcrest';
 
 export interface PlayOpts {
   g: LiveGame; mode: 'play' | 'coach' | 'watch'; ctlSide: 0 | 1 | null; audio: AudioSink; touch: boolean;
@@ -154,7 +155,11 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
 
   function openTimeout(side: 0 | 1) {
     state = 'timeout';
-    setOverlay(h('div', { class: 'card' }, h('h3', null, '暂停中'), h('p', { class: 'muted' }, '可以换人和调整战术。'),
+    const tm = g.sides[side].team;
+    setOverlay(h('div', { class: 'card broadcast' },
+      h('div', { class: 'bc-banner', style: { background: `linear-gradient(90deg, ${tm.colors[0]}, ${tm.colors[0]}00)` } },
+        crestEl(tm.abbr, tm.colors, 44, tm.name), h('b', null, 'TIMEOUT'), h('span', null, `${tm.name} 请求暂停`)),
+      h('p', { class: 'muted' }, '可以换人和调整战术。'),
       btn('换人 / 战术', () => openCoach(side, 'timeout')), btn('继续比赛', () => { setOverlay(); state = 'run'; resumePlay(g); }, 'primary')));
   }
 
@@ -190,8 +195,12 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
     state = 'break';
     const side = o.ctlSide ?? o.userSide;
     const qLabel = g.q > g.rules.quarters ? '加时赛' : `第 ${g.q - 1} 节结束`;
-    setOverlay(h('div', { class: 'card' }, h('h3', null, qLabel),
-      h('div', { class: 'bigscore' }, h('span', null, g.sides[0].team.abbr), h('b', null, `${g.score[0]} : ${g.score[1]}`), h('span', null, g.sides[1].team.abbr)),
+    const t0 = g.sides[0].team, t1 = g.sides[1].team;
+    setOverlay(h('div', { class: 'card broadcast' }, h('h3', { class: 'bc-quarter' }, qLabel),
+      h('div', { class: 'bigscore' },
+        h('div', { class: 'bc-team' }, crestEl(t0.abbr, t0.colors, 48, t0.name), h('span', null, t0.abbr)),
+        h('b', null, `${g.score[0]} : ${g.score[1]}`),
+        h('div', { class: 'bc-team' }, crestEl(t1.abbr, t1.colors, 48, t1.name), h('span', null, t1.abbr))),
       o.career ? null : btn('换人 / 战术', () => openCoach(side, 'break')),
       btn('继续', () => { setOverlay(); state = 'run'; resumePlay(g); }, 'primary')));
   }
@@ -254,7 +263,11 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
   }
   function openTimeoutAI(side: 0 | 1) {
     state = 'timeout';
-    setOverlay(h('div', { class: 'card' }, h('h3', null, `${g.sides[side].team.name} 叫了暂停`), btn('继续比赛', () => { setOverlay(); state = 'run'; resumePlay(g); }, 'primary')));
+    const tm = g.sides[side].team;
+    setOverlay(h('div', { class: 'card broadcast' },
+      h('div', { class: 'bc-banner', style: { background: `linear-gradient(90deg, ${tm.colors[0]}, ${tm.colors[0]}00)` } },
+        crestEl(tm.abbr, tm.colors, 44, tm.name), h('b', null, 'TIMEOUT'), h('span', null, `${tm.name} 叫了暂停`)),
+      btn('继续比赛', () => { setOverlay(); state = 'run'; resumePlay(g); }, 'primary')));
   }
 
   // ---------- 主循环 ----------

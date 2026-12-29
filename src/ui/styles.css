@@ -31,7 +31,7 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 /* 比赛 */
 .play-root { position:absolute; inset:0; background:#000; touch-action:none; user-select:none; -webkit-user-select:none; }
 .play-canvas { width:100%; height:100%; display:block; }
-.play-overlay { z-index:10; position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,8,16,.55); padding:10px; overflow:auto; }
+.play-overlay { z-index:10; position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,8,16,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:10px; overflow:auto; }
 .play-overlay.active { display:flex; }
 .play-overlay .card { max-width:min(96vw,560px); max-height:94%; overflow:auto; display:flex; flex-direction:column; gap:10px; }
 .play-overlay .card.wide { max-width:min(96vw,980px); }
@@ -47,6 +47,15 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .tgl { display:flex; align-items:center; gap:8px; font-size:14px; }
 .tgl input { width:18px; height:18px; }
 .bigscore { display:flex; align-items:center; justify-content:center; gap:14px; font-size:20px; } .bigscore b { font-size:34px; }
+.card.broadcast { padding:0; overflow:hidden; }
+.card.broadcast > .bigscore, .card.broadcast > .bc-quarter, .card.broadcast > .muted, .card.broadcast > .btn, .card.broadcast > .row { margin:0 16px; }
+.card.broadcast > .bigscore { margin-top:16px; } .card.broadcast > .btn:last-child, .card.broadcast > .row:last-child { margin-bottom:16px; }
+.card.broadcast > .muted { margin-top:2px; }
+.bc-banner { display:flex; align-items:center; gap:10px; padding:12px 16px; color:#fff; }
+.bc-banner b { font-size:20px; letter-spacing:.08em; text-shadow:0 2px 6px rgba(0,0,0,.4); }
+.bc-banner span { font-size:13px; opacity:.85; }
+.bc-quarter { text-align:center; margin:14px 16px 4px; letter-spacing:.06em; }
+.bc-team { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:13px; color:var(--mut); font-weight:700; }
 .coach { display:flex; gap:14px; flex-wrap:wrap; } .coach .col { flex:1 1 260px; min-width:240px; }
 .prow { display:grid; grid-template-columns:34px 1fr 30px 56px 70px; gap:6px; align-items:center; padding:5px 8px; border:1px solid var(--line); border-radius:8px; margin-bottom:4px; cursor:pointer; background:var(--bg3); font-size:13px; }
 .prow.sel { border-color:var(--acc); background:#3a2a10; } .prow.out { opacity:.4; }
