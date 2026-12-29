@@ -84,22 +84,22 @@ function renderTitle(app: App) {
   root.append(canvas, h('div', { class: 'title-overlay' }, menu));
   app.root.appendChild(root);
 
-  // 3D 大厅背景：用最近一次存档的球队当家球星露出来；没有存档（全新安装）就只留静态渐变背景
+  // 3D 大厅背景：有存档用最近一次存档的球队当家球星；全新安装没有存档时，现建一个不保存的临时
+  // 联盟展示（随便一支队的当家球星），不要和有存档时看着不一样（纯色背景、没有主场没有人）。
   let stage: HubStageHandle | null = null;
-  if (last && app.prefs.quality === 'high') {
-    const s = loadSlot(app.store, last);
-    if (s) {
-      const t = s.teams[s.user];
-      const roster = rosterOf(s, t).filter((p) => !p.inj || p.inj.games <= 0);
-      const byOvr = [...roster].sort((a, b) => ovr(b) - ovr(a));
-      const star = byOvr[0];
-      if (star) {
-        const mates: [Player, Player] = [byOvr[1] ?? star, byOvr[2] ?? star];
-        const ng = userGameToday(s);
-        const oppShort = ng ? s.teams[ng.h === s.user ? ng.a : ng.h].abbr : GAME_NAME;
-        stage = mountHubStage(canvas, app, { colors: t.colors, short: t.abbr, star, mates, oppShort },
-          (aspect) => (aspect < 0.9 ? { mode: 'bust', sideBias: 0 } : { mode: 'full', sideBias: 1 }));
-      }
+  if (app.prefs.quality === 'high') {
+    const s = last ? loadSlot(app.store, last) : null;
+    const showcase = s ?? (() => { const ns = createLeague({ seed: Date.now() >>> 0, userTeam: Math.floor(Math.random() * 30) }); configureNewGame(ns, { user: ns.user }); return ns; })();
+    const t = showcase.teams[showcase.user];
+    const roster = rosterOf(showcase, t).filter((p) => !p.inj || p.inj.games <= 0);
+    const byOvr = [...roster].sort((a, b) => ovr(b) - ovr(a));
+    const star = byOvr[0];
+    if (star) {
+      const mates: [Player, Player] = [byOvr[1] ?? star, byOvr[2] ?? star];
+      const ng = userGameToday(showcase);
+      const oppShort = ng ? showcase.teams[ng.h === showcase.user ? ng.a : ng.h].abbr : GAME_NAME;
+      stage = mountHubStage(canvas, app, { colors: t.colors, short: t.abbr, star, mates, oppShort },
+        (aspect) => (aspect < 0.9 ? { mode: 'bust', sideBias: 0 } : { mode: 'full', sideBias: 1 }));
     }
   }
   (window as unknown as { __hubDispose?: () => void }).__hubDispose = () => stage?.dispose();

@@ -135,5 +135,13 @@ export class HeroStage {
   }
 
   resize(w: number, h: number) { this.court.resize(w, h); }
+  /** 预热：真正画一帧。软件渲染下"第一次真正画这批材质"能卡到十几秒——renderer.compile() 测过，
+   *  量不出这个代价（估计没有覆盖到蒙皮/实例化这类材质的流水线状态），只有真的 render() 一次才行。
+   *  放在这里显式触发、量时间，调用方好决定太慢就整体放弃 3D，不要让用户在正常帧里撞上它。 */
+  warmUp(): number {
+    const t0 = performance.now();
+    this.court.draw(this.g, { dt: 0.001, time: 0, ctlIds: new Set(), passHint: null, netAnim: [9, 9], heroHold: this.holdSet }, true);
+    return performance.now() - t0;
+  }
   dispose() { this.court.dispose(); }
 }

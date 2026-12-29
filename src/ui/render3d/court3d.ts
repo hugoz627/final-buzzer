@@ -86,12 +86,18 @@ export class Court3D {
     this.key = key;
     for (const x of [6, 14, 22]) { const sp = new THREE.SpotLight(0xfff4e6, 520, 40, 0.95, 0.85, 2); sp.position.set(x, 15, 7.5); sp.target.position.set(x, 0, 7.5); this.scene.add(sp, sp.target); this.spots.push(sp); }
   }
-  /** 主场大厅/人物特写等静态展示场景：压暗整体灯光、收紧雾效，靠外部额外聚光灯打主体。 */
+  /** 人像舞台（总览/阵容/首页背景）用的像素比上限：静态摆拍不需要高清阴影贴图那一套，
+   *  软件渲染下 2048 阴影贴图每帧重算代价极高，实测单机单帧能到一两秒，是经营页"卡死"的主因。 */
+  private heroPxCap: number | null = null;
+  /** 主场大厅/人物特写等静态展示场景：压暗整体灯光、收紧雾效，靠外部额外聚光灯打主体；
+   *  关掉阴影+降分辨率上限——人物是静态摆拍，没有阴影也看不太出来，但省掉的渲染时间很可观。 */
   setHeroMode(on: boolean) {
     this.hemi.intensity = on ? 1.05 : 0.55; this.key.intensity = on ? 1.3 : 2.1;
     for (const sp of this.spots) sp.intensity = on ? 330 : 520;
     // 指数雾：近处清楚、队友那个距离明显发虚、再远的看台只是雾蒙蒙地看得出轮廓，不是纯黑一片
     this.scene.fog = on ? new THREE.FogExp2(0x05060b, 0.042) : new THREE.Fog(0x05060b, 26, 70);
+    this.renderer.shadowMap.enabled = on ? false : this.quality !== 'low';
+    this.heroPxCap = on ? 1 : null;
   }
 
   private buildArena() {
@@ -278,7 +284,7 @@ export class Court3D {
   resize(cssW: number, cssH: number) {
     this.w = cssW; this.h = cssH;
     const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
-    const cap = this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1;
+    const cap = this.heroPxCap ?? (this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1);
     this.renderer.setPixelRatio(Math.min(dpr, cap) * Court3D.pxScale); this.renderer.setSize(cssW, cssH, false);
     this.camera.aspect = cssW / cssH; this.camera.updateProjectionMatrix(); this.applyViewShift();
   }

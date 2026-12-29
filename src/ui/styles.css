@@ -24,13 +24,14 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .title-screen3d { position:relative; height:100%; overflow:hidden;
   background:radial-gradient(1200px 600px at 50% -10%,#1d2b52 0%,#0b0f1a 55%),
   radial-gradient(900px 420px at 50% 120%, rgba(242,106,46,.16) 0%, rgba(11,15,26,0) 60%), #05060b; }
-.title-overlay { position:absolute; inset:0; display:flex; align-items:center; padding:4% 6%; }
-.title-menu { width:min(460px,88vw); display:flex; flex-direction:column; gap:2px; }
-.title-logo { margin-bottom:22px; }
-.logo { font-size:clamp(34px,6.4vw,64px); font-weight:900; letter-spacing:.06em; background:linear-gradient(180deg,#fff,#ffb347 70%,#f26a2e); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 8px 40px rgba(242,106,46,.35); }
+.title-overlay { position:absolute; inset:0; display:flex; align-items:center; padding:1.5% 6%; }
+.title-menu { width:min(460px,88vw); max-height:92vh; overflow:auto; display:flex; flex-direction:column; gap:0;
+  padding:14px 20px; border-radius:16px; background:linear-gradient(100deg, rgba(5,7,13,.78) 60%, rgba(5,7,13,.1)); }
+.title-logo { margin-bottom:8px; }
+.logo { font-size:clamp(30px,5.2vw,50px); font-weight:900; letter-spacing:.06em; background:linear-gradient(180deg,#fff,#ffb347 70%,#f26a2e); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 8px 40px rgba(242,106,46,.35); }
 .sub { letter-spacing:.5em; color:var(--mut); font-size:12px; margin-top:-6px; }
-.title-item { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.08); cursor:pointer; padding:11px 4px; }
-.title-item .t { font-size:clamp(17px,2vw,22px); font-weight:800; color:#e8eefc; }
+.title-item { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid rgba(255,255,255,.08); cursor:pointer; padding:7px 4px; }
+.title-item .t { font-size:clamp(16px,1.8vw,20px); font-weight:800; color:#e8eefc; }
 .title-item .d { font-size:12px; color:#9aa5c4; margin-top:2px; }
 .title-item.primary .t { color:#ffb347; }
 @media (max-width:640px) {

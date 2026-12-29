@@ -11,14 +11,22 @@ export interface HubStageHandle {
   dispose(): void;
 }
 
+/** 软件渲染下，场景里这批材质第一次真正被画到的那一帧要现场编译 shader，实测能卡到十几秒；
+ * 一旦在这台设备上测到过一次慢，整个会话就不再尝试——没必要让用户在每个经营页都重新卡一次。 */
+let heroTooSlowThisSession = false;
+const WARMUP_BUDGET_MS = 2500;
+const RENDER_INTERVAL_MS = 110; // 人像是静态摆拍，没必要按 60fps 画，省下来的时间留给页面其它交互
+
 /**
  * 经营界面的持久 3D 背景（总览/阵容/赛程排名共用同一套球队主场大厅人像舞台）。
  * 只在进入某个顶层页面时 mount 一次；切 tab 时复用同一个 canvas/HeroStage，只用 setResolver 换镜头，
- * 不重建场景——重建一次要等 shader 编译，在这台机器上实测能卡到十几秒。
+ * 不重建场景——重建一次要等 shader 编译。
  */
 export function mountHubStage(canvas: HTMLCanvasElement, app: App, spec: HeroSpec, initialResolver: HubFrameResolver): HubStageHandle {
+  if (heroTooSlowThisSession) return { setResolver() {}, dispose() {} };
   let stage: HeroStage | null = null; let raf = 0; let last = performance.now(); let dead = false;
   let resolver = initialResolver;
+  let lastRenderAt = 0;
   const resize = () => {
     const r = canvas.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
@@ -33,11 +41,18 @@ export function mountHubStage(canvas: HTMLCanvasElement, app: App, spec: HeroSpe
     if (dead) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    stage?.update(dt);
+    if (document.hidden) return; // 页面不可见（切标签页/切后台）时彻底不画，省电
+    const doRender = now - lastRenderAt >= RENDER_INTERVAL_MS;
+    if (doRender) lastRenderAt = now;
+    stage?.update(dt, doRender);
   };
   loadAthleteAsset().then((asset) => {
     if (dead) return;
-    try { stage = new HeroStage(canvas, app.prefs.quality, asset, spec); } catch { return; }
+    let built: HeroStage;
+    try { built = new HeroStage(canvas, app.prefs.quality, asset, spec); } catch { return; }
+    const warmupMs = built.warmUp();
+    if (warmupMs > WARMUP_BUDGET_MS) { heroTooSlowThisSession = true; built.dispose(); return; }
+    stage = built;
     resize();
     raf = requestAnimationFrame(frame);
   }).catch(() => { /* 低画质/无 WebGL：保留静态背景，经营功能不依赖 3D */ });
