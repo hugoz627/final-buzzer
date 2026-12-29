@@ -62,10 +62,9 @@ export function renderHub(app: App) {
   // 没有下一场（赛季间歇/选秀/自由市场等）时灯带不显示对手，显示本队口号
   const ng0 = userGameToday(s);
   const oppShort0 = ng0 ? s.teams[ng0.h === s.user ? ng0.a : ng0.h].abbr : GAME_NAME;
-  // 中低画质（含手机默认档）退回静态背景：经营页会连续两次建 3D 场景（先大厅、进比赛前再建一次），
-  // 软件渲染下两次 shader 编译叠在一起很容易把加载时间顶到十几秒以上，拖慢的是经营功能而不是比赛体验，
-  // 所以只在高画质时才挂常驻人像，中低画质用 CSS 静态背景（见 styles.css 的 .hub 渐变兜底）。
-  if (star0 && app.prefs.quality === 'high') {
+  // 要不要挂 3D（画质/预热耗时/url 开关）全部交给 mountHubStage 统一判定，不挂时它自己会显示
+  // 队标静态兜底，不是空着。
+  if (star0) {
     const mates0: [Player, Player] = [byOvr0[1] ?? star0, byOvr0[2] ?? star0];
     hubStage = mountHubStage(canvas, app, { colors: t0.colors, short: t0.abbr, star: star0, mates: mates0, oppShort: oppShort0 }, frameResolver);
   }
@@ -141,12 +140,13 @@ function renderOverview(ctx: HubCtx): HTMLElement {
 
 function overviewBand(ctx: HubCtx): HTMLElement {
   const { s } = ctx; const t = s.teams[s.user];
+  const n10 = t.rec.last10.length;
   const w10 = t.rec.last10.filter((x) => x).length;
   const pay = payroll(s, t);
   const healthy = rosterOf(s, t).filter((p) => !p.inj);
   const hurt = rosterOf(s, t).length - healthy.length;
   return h('div', { class: 'ovw-band clickable', onclick: () => openOverviewDrawer(ctx), title: '查看更多：更衣室事件、球队状态、排名、新闻' },
-    h('div', null, h('div', { class: 'ovw-form' }, ...t.rec.last10.map((w) => h('i', { class: w ? 'win' : 'loss' }))), h('span', null, `近 10 场 ${w10} 胜 ${10 - w10} 负`)),
+    h('div', null, h('div', { class: 'ovw-form' }, ...t.rec.last10.map((w) => h('i', { class: w ? 'win' : 'loss' }))), h('span', null, n10 === 0 ? '尚未开赛' : `近 ${n10} 场 ${w10} 胜 ${n10 - w10} 负`)),
     h('div', null, h('b', null, fmtMoney(pay)), h('span', null, `薪资 / 帽 ${fmtMoney(SALARY_CAP)}${pay > TAX_LINE ? '（超奢侈税）' : pay > SALARY_CAP ? '（超帽）' : ''}`)),
     h('div', null, h('b', null, hurt > 0 ? `伤病 ${hurt} 人` : '全员健康'), h('span', null, '伤病情况')),
     h('div', null, h('b', null, OWNER_GOAL_LABEL[t.owner.goal]), h('span', null, `老板目标 · 信任 ${Math.round(t.owner.trust)}`)));

@@ -342,7 +342,10 @@ export class Court3D {
       else if (mode === 'idle' && !defending) { tx = (b.holder ?? { x: b.x, y: b.y }).x - p.x; tz = (b.holder ?? { x: b.x, y: b.y }).y - p.y; rate = 6; }
       else if (sp > 0.8) { tx = v.vx; tz = v.vz; rate = 12; }
       const targetYaw = -Math.atan2(tz, tx);
-      let dy = targetYaw - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; v.yaw += dy * (1 - Math.exp(-rate * dt));
+      // 人像舞台「摆拍」姿势（hold）不要靠插值慢慢转过去——预热只画一帧（dt 极小，几乎转不动），
+      // 真机上 3D 太慢直接回退时，canvas 上会永久定格这没转到位的半转身画面；直接给目标角度。
+      if (mode === 'hold') v.yaw = targetYaw;
+      else { let dy = targetYaw - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; v.yaw += dy * (1 - Math.exp(-rate * dt)); }
       const dp = this.disp.get(p.id)!; v.rig.root.position.set(dp.x, this.liftOf(p), dp.z); v.rig.root.rotation.set(0, v.yaw, 0); v.rig.root.updateMatrixWorld(true);
       const fx = Math.cos(-v.yaw), fz = Math.sin(-v.yaw);
       const vFwd = v.vx * fx + v.vz * fz, vSide = (v.vx * -fz + v.vz * fx);

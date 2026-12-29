@@ -85,9 +85,10 @@ function renderTitle(app: App) {
   app.root.appendChild(root);
 
   // 3D 大厅背景：有存档用最近一次存档的球队当家球星；全新安装没有存档时，现建一个不保存的临时
-  // 联盟展示（随便一支队的当家球星），不要和有存档时看着不一样（纯色背景、没有主场没有人）。
+  // 联盟展示（随便一支队的当家球星），不要和有存档时看着不一样。要不要真的挂 3D 交给 mountHubStage
+  // 统一判定（画质/预热耗时/url 开关），不挂时它自己会显示队标静态兜底。
   let stage: HubStageHandle | null = null;
-  if (app.prefs.quality === 'high') {
+  {
     const s = last ? loadSlot(app.store, last) : null;
     const showcase = s ?? (() => { const ns = createLeague({ seed: Date.now() >>> 0, userTeam: Math.floor(Math.random() * 30) }); configureNewGame(ns, { user: ns.user }); return ns; })();
     const t = showcase.teams[showcase.user];
