@@ -62,9 +62,12 @@ export class HeroStage {
   }
 
   /** 正面暖光把人照亮、背后一盏冷色轮廓光把人和背景分开、脚下一圈光斑点出"这里有聚光灯"；
-   * 另外加顶部光柱 + 看台零星闪光灯把上半屏填满，不是空黑一片。
+   * 另外加看台零星闪光灯把上半屏填满，不是空黑一片。
    * 人物用的暖光强度刻意压低一档——太亮会把高饱和球衣（粉/紫一类）洗得发白，
-   * 看台亮度改由下面新增的顶灯 + 环境光单独负责，两边互不影响。 */
+   * 看台亮度改由下面新增的顶灯 + 环境光单独负责，两边互不影响。
+   * 顶部聚光灯光柱（半透明圆锥模拟光束）试过但去掉了：真机硬件渲染下圆锥侧面的开口边缘会被抗
+   * 锯齿描出几道细白线，从画面顶端一路连到球星头上，像提线木偶——软件渲染糊成柔和光晕看不出来，
+   * 真机上很显眼，清理不掉干脆整个删掉。 */
   private buildHeroLights(cx: number, cy: number, teamColor: string) {
     const scene = this.court.scene; const H = this.starHeight;
     const key = new THREE.SpotLight(0xfff2da, 148, 26, 0.65, 0.55, 1.4);
@@ -75,16 +78,6 @@ export class HeroStage {
     const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(cx, 0.02, cy); scene.add(pool);
 
-    // 顶部聚光灯光柱：几根半透明圆锥模拟看得见的光柱，让上半屏不是空黑
-    const shaftTex = this.glowTex('#fff6e0');
-    const mkShaft = (x: number, z: number, h: number, r: number, op: number) => {
-      const geo = new THREE.ConeGeometry(r, h, 18, 1, true);
-      const mat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-      const cone = new THREE.Mesh(geo, mat); cone.position.set(x, H * 3.6 - h / 2, z); scene.add(cone);
-    };
-    mkShaft(cx + 4, cy - 1, H * 2.8, 1.4, 0.22);
-    mkShaft(cx + 7.5, cy + 2.8, H * 3.0, 1.7, 0.18);
-    mkShaft(cx + 11, cy - 3.2, H * 3.2, 1.9, 0.14);
     // 看台零星闪光灯：小颗粒随机分布，各自相位闪烁
     const flashTex = this.glowTex('#ffffff');
     let seed = 11; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };

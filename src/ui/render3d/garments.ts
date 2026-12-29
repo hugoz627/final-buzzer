@@ -194,12 +194,16 @@ export function shortsPiece(src: THREE.BufferGeometry, bones: THREE.Bone[]): Pie
     const side = sstep(-0.08, 0.08, p.x) * 2 - 1; const cx = side * 0.112, cz = -0.036;
     const t = clamp((0.98 - p.y) / (0.98 - HEM), 0, 1);
     const b = sstep(1.0, 0.90, p.y);                      // 腰部以下才喇叭状展开
-    const flare = 1 + (0.12 + 0.50 * t * t + 0.12 * t) * b;
+    // 中缝附近（|x|<14cm）提前算好：这条缝两侧的顶点各用一个偏向自己那条腿的轴心（cx）展开，
+    // 对离中缝很近、离轴心却还很远的顶点来说，展开（flare>1）把它往轴心方向拉，两侧拉的方向不一致，
+    // 中间会被拉薄出一条缝，露出里面的身体——缝细，不如裆部那次糊成一整块黑的明显，但同一个成因。
+    // 中缝附近干脆不展开（flare 退回 1），避免两侧顶点各往各的轴心走。
+    const latFade = sstep(0, 0.14, Math.abs(p.x));
+    const flare = 1 + (0.12 + 0.50 * t * t + 0.12 * t) * b * latFade;
     p.x = cx + (p.x - cx) * flare; p.z = cz + (p.z - cz) * (1 + (flare - 1) * 0.97);
     const out = 0.030 * (1 - b) + 0.006 * b;
     // 裤裆正中两侧的原始法线是左右两个相反方向（天然几何折痕），按法线外扩会把两侧往相反方向推开，
-    // 挤出一道锯齿缝；中缝附近（|x|<3cm）把法线的左右分量渐隐掉，只留前后外扩，缝隙就平了
-    const latFade = sstep(0, 0.09, Math.abs(p.x));
+    // 挤出一道锯齿缝；中缝附近把法线的左右分量渐隐掉，只留前后外扩，缝隙就平了
     p.x += v.n.x * out * latFade; p.z += v.n.z * out; p.y += v.n.y * 0.004;
   };
   const body = (v: VInfo) => Math.min(v.y - HEM, WAIST - v.y);
