@@ -38,7 +38,7 @@ export function renderHub(app: App) {
   const root = h('div', { class: 'hub' });
   const canvas = h('canvas', { class: 'hub-stage' }) as HTMLCanvasElement;
   const main = h('div', { class: 'hub-main' });
-  const topbar = h('div', { class: 'hub-topbar' });
+  const topbar = h('div', { class: 'hub-head' });
   const nav = h('div', { class: 'hub-nav', role: 'tablist' });
   const content = h('div', { class: 'hub-body' });
   main.append(topbar, nav, content);
@@ -114,7 +114,7 @@ export function renderHub(app: App) {
       h('span', { class: `pill ${pay > TAX_LINE ? 'red' : pay > SALARY_CAP ? 'warn' : ''}`, title: `工资帽 ${fmtMoney(SALARY_CAP)}，奢侈税线 ${fmtMoney(TAX_LINE)}` }, `薪资 ${fmtMoney(pay)} / 帽 ${fmtMoney(SALARY_CAP)}`),
       h('span', { class: 'pill' }, `资金 ${fmtMoney(t.fin.cash)}`));
     const list = s.career ? CAREER_TABS : s.mode === 'experience' ? [...TABS.slice(0, 9), ['exp', '体验'] as [string, string], TABS[9]] : TABS;
-    for (const [k, label] of list) nav.appendChild(h('span', { class: tab === k ? 'on' : '', role: 'tab', onclick: () => ctx.go(k) }, label));
+    for (const [k, label] of list) nav.appendChild(h('span', { class: `tab ${tab === k ? 'on' : ''}`, role: 'tab', onclick: () => ctx.go(k) }, label));
     const view = s.career ? ({ overview: renderCareerOverview, train: renderCareerTrain, stats: renderCareerStats, contract: renderCareerContract, team: renderCareerTeam, schedule: renderSchedule, history: renderHistory, system: renderSystem } as Record<string, (c: HubCtx) => HTMLElement>)[tab] ?? renderCareerOverview : { overview: renderOverview, roster: renderRoster, tactics: renderTactics, schedule: renderSchedule, trade: renderTrade, fa: renderFA, draft: renderDraft, finance: renderFinance, history: renderHistory, system: renderSystem, exp: renderExperience }[tab] ?? renderOverview;
     content.className = (!s.career && HERO_TABS.has(tab)) ? 'hub-hero' : 'hub-body';
     content.appendChild(view(ctx));
