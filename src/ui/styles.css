@@ -116,8 +116,9 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .hub-nav .tab.on { opacity:1; color:#fff; border-color:var(--acc,#ffd55a); }
 .hub-body { flex:1; overflow:auto; padding:14px; position:relative; z-index:2; }
 .hub-body .card { background:rgba(14,18,31,.94); }
-.hub-hero { flex:1; position:relative; z-index:2; overflow:hidden; }
+.hub-body.hub-hero { padding:0; overflow:hidden; }
 .ovw-band.clickable { cursor:pointer; }
+.ovw-more-link { display:block; width:auto; margin:10px auto 0; background:none; border:0; color:#9fb0d8; font-size:12px; padding:2px 6px; }
 .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
 .kv { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--line); font-size:14px; } .kv:last-child { border:0; }
 .bar { height:8px; background:#222c46; border-radius:5px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--acc2); }

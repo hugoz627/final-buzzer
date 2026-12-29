@@ -21,6 +21,7 @@ test('开始常规赛并模拟一周，战绩更新', async ({ page }) => {
   const errs = collectErrors(page);
   await newGame(page);
   await page.getByRole('button', { name: '开始常规赛' }).click();
+  await page.getByRole('button', { name: '更多信息' }).click(); // 点开抽屉，周进度等快进操作在里面；信息带手机上隐藏了，这个入口始终在
   await page.getByRole('button', { name: '模拟一周' }).click();
   await expect(page.locator('.modal-bg')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('.hub-head')).toContainText(/战绩 \d+-\d+/);

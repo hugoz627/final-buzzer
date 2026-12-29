@@ -116,7 +116,7 @@ export function renderHub(app: App) {
     const list = s.career ? CAREER_TABS : s.mode === 'experience' ? [...TABS.slice(0, 9), ['exp', '体验'] as [string, string], TABS[9]] : TABS;
     for (const [k, label] of list) nav.appendChild(h('span', { class: `tab ${tab === k ? 'on' : ''}`, role: 'tab', onclick: () => ctx.go(k) }, label));
     const view = s.career ? ({ overview: renderCareerOverview, train: renderCareerTrain, stats: renderCareerStats, contract: renderCareerContract, team: renderCareerTeam, schedule: renderSchedule, history: renderHistory, system: renderSystem } as Record<string, (c: HubCtx) => HTMLElement>)[tab] ?? renderCareerOverview : { overview: renderOverview, roster: renderRoster, tactics: renderTactics, schedule: renderSchedule, trade: renderTrade, fa: renderFA, draft: renderDraft, finance: renderFinance, history: renderHistory, system: renderSystem, exp: renderExperience }[tab] ?? renderOverview;
-    content.className = (!s.career && HERO_TABS.has(tab)) ? 'hub-hero' : 'hub-body';
+    content.className = (!s.career && HERO_TABS.has(tab)) ? 'hub-body hub-hero' : 'hub-body';
     content.appendChild(view(ctx));
     hubStage?.setResolver(frameResolver);
     app.expBar();
@@ -213,6 +213,8 @@ function matchupPanel(ctx: HubCtx): HTMLElement {
       h('div', { class: 'ovw-mu-sub' }, '球员完成了一年的成长。点开球员可以看到成长的原因。'),
       h('div', { class: 'ovw-mu-actions' }, primary('开始新赛季', () => { if (s.flags.fired) { handleFired(ctx); return; } startNextSeason(s); ctx.persist(); ctx.go('overview'); }), h('div', { class: 'ovw-mu-secondary' }, sec('查看成长', () => ctx.go('roster')))));
   }
+  // 信息带（事件/球队状态/排名/新闻/快进）在手机上按样张隐藏了，这里始终留一个入口，不然手机上进不去
+  panel.appendChild(h('button', { class: 'btn small ovw-more-link', onclick: () => openOverviewDrawer(ctx) }, '更多信息 ›'));
   return panel;
 }
 
