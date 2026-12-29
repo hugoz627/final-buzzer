@@ -80,7 +80,7 @@ function renderTitle(app: App) {
     item('自定义名单', '改队名 / 球员 / 配色 / 能力，导入导出 JSON', () => app.go('roster')),
     item('存档管理', '导入导出', () => app.go('saves')),
     item(app.prefs.muted ? '音效：关' : '音效：开', '', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); }),
-    h('p', { class: 'muted', style: { fontSize: '11px', marginTop: '10px' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'));
+    h('p', { class: 'muted', style: { fontSize: '11px', marginTop: '6px' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'));
   root.append(canvas, h('div', { class: 'title-overlay' }, menu));
   app.root.appendChild(root);
 
