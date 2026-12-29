@@ -239,6 +239,7 @@ function mountPlayReady(root: HTMLElement, o: PlayOpts, asset: AthleteAsset): ()
           const rimX = hx === 0 ? 1.575 : 26.425; rend.burst(rimX, 7.5, 3, e.pts === 3 ? '#ffd55a' : '#ffffff', e.kind === 'dunk' ? 26 : 14, e.kind === 'dunk' ? 4.5 : 3); rend.pulseCrowd(e.pts === 3 || e.kind === 'dunk' ? 1 : 0.6); if (e.kind === 'dunk') rend.shake(1.6);
           const mine = humanSide == null || e.p.side === humanSide;
           o.audio.play(mine ? 'cheer' : 'groan', e.pts === 3 || e.kind === 'dunk' ? 1.2 : 0.7);
+          rend.scoreCut(e.p.x, e.p.y, rimX);
           break;
         }
         case 'ft': popups.push({ x: e.p.x, y: e.p.y, z: 2.6, text: e.made ? '罚中' : '罚失', t: 0, color: e.made ? '#c8ffd9' : '#ff8a6b' }); if (e.made) o.audio.play('swish', 0.7); else o.audio.play('rim', 0.7); break;

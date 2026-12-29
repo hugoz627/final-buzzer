@@ -398,8 +398,34 @@ export class Court3D {
   ballWorldOverride: { bx: number; by: number; bz: number } | null = null;
   /** 受控球员被镜头裁到画面外时的指向提示（屏幕角度 + 与球的世界距离），供 Hud 画边缘箭头 */
   ctlOffscreen: { ang: number; dist: number } | null = null;
+  private scoreCutT = 0;
+  private scoreCutCam: { px: number; py: number; pz: number; lx: number; ly: number; lz: number } | null = null;
+  /** 进球特写：硬切到篮筐侧后方的中景（膝盖以上到篮筐都在画面里），持续一小段时间后硬切回常规镜头，
+   *  模拟转播导播切镜——不像发球镜头那样做平滑过渡。 */
+  scoreCut(scorerX: number, scorerY: number, hoopXPos: number) {
+    const sideSign = hoopXPos < COURT_L / 2 ? -1 : 1;
+    const dx = scorerX - hoopXPos, dy = scorerY - HOOP_Y;
+    const spread = Math.hypot(dx, dy);
+    // 看点偏向投篮人本身（人是主体，篮筐是背景参照），不取中点——远距离跳投时中点会离两者都很远，
+    // 人和篮筐都被推到画面边缘（实测过，参见 samples/roundQ/scorecut-real-0/2.png）。
+    const lookX = scorerX * 0.72 + hoopXPos * 0.28;
+    const lookY = scorerY * 0.72 + HOOP_Y * 0.28;
+    const perpSign = dy >= 0 ? -1 : 1;
+    const camDist = Math.min(Math.max(spread, 2.2) * 0.55 + 5.5, 10.5);
+    this.scoreCutCam = {
+      px: lookX - sideSign * camDist * 0.75, py: 2.2, pz: lookY + perpSign * camDist * 0.55,
+      lx: lookX, ly: 2.0, lz: lookY,
+    };
+    this.scoreCutT = 1.35;
+  }
   private updateCamera(g: LiveGame, dt: number, ctlIds: Set<string>) {
     if (this.camOverride) { const c = this.camOverride; this.camera.fov = c.fov ?? 30; this.camera.updateProjectionMatrix(); this.camera.position.set(c.px, c.py, c.pz); this.camera.lookAt(c.lx, c.ly, c.lz); this.ctlOffscreen = null; return; }
+    if (this.scoreCutT > 0 && this.scoreCutCam) {
+      this.scoreCutT -= dt; const c = this.scoreCutCam;
+      this.camera.fov = 28; this.camera.updateProjectionMatrix();
+      this.camera.position.set(c.px, c.py, c.pz); this.camera.lookAt(c.lx, c.ly, c.lz);
+      this.ctlOffscreen = null; return;
+    }
     const b = g.ball; const hold = b.holder;
     const dir = hold ? attackDir(g, hold.side) : 0;
     // 取场上球员的重心做轻微修正，让构图以球员为主
