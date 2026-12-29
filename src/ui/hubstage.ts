@@ -1,0 +1,48 @@
+import type { App } from './app';
+import { loadAthleteAsset } from './render3d/athlete';
+import { HeroStage, type HeroSpec } from './render3d/herostage';
+
+export interface HubFrameSpec { mode: 'full' | 'half' | 'bust'; sideBias: number }
+export type HubFrameResolver = (aspect: number) => HubFrameSpec;
+
+export interface HubStageHandle {
+  /** 切页时调用，不重建场景，只换取景规则（按当前宽高比决定构图，和样张的手机/电脑分支一致） */
+  setResolver(resolver: HubFrameResolver): void;
+  dispose(): void;
+}
+
+/**
+ * 经营界面的持久 3D 背景（总览/阵容/赛程排名共用同一套球队主场大厅人像舞台）。
+ * 只在进入某个顶层页面时 mount 一次；切 tab 时复用同一个 canvas/HeroStage，只用 setResolver 换镜头，
+ * 不重建场景——重建一次要等 shader 编译，在这台机器上实测能卡到十几秒。
+ */
+export function mountHubStage(canvas: HTMLCanvasElement, app: App, spec: HeroSpec, initialResolver: HubFrameResolver): HubStageHandle {
+  let stage: HeroStage | null = null; let raf = 0; let last = performance.now(); let dead = false;
+  let resolver = initialResolver;
+  const resize = () => {
+    const r = canvas.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    stage?.resize(r.width, r.height);
+    const aspect = r.width / r.height;
+    const f = resolver(aspect);
+    stage?.applyFrame(aspect, f.mode, f.sideBias);
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  const frame = (now: number) => {
+    if (dead) return;
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    stage?.update(dt);
+  };
+  loadAthleteAsset().then((asset) => {
+    if (dead) return;
+    try { stage = new HeroStage(canvas, app.prefs.quality, asset, spec); } catch { return; }
+    resize();
+    raf = requestAnimationFrame(frame);
+  }).catch(() => { /* 低画质/无 WebGL：保留静态背景，经营功能不依赖 3D */ });
+  return {
+    setResolver(r) { resolver = r; resize(); },
+    dispose() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); stage?.dispose(); },
+  };
+}

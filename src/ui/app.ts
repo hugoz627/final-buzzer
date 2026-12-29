@@ -40,7 +40,7 @@ export function startApp(root: HTMLElement) {
   audio.setMuted(prefs.muted);
   const app: App = {
     root, store, audio, touch, save: null, slot: null, prefs, pendingLeague: null, pendingCareerNight: null,
-    go(screen) { clear(root); screens[screen](app); app.expBar(); },
+    go(screen) { (window as unknown as { __hubDispose?: () => void }).__hubDispose?.(); (window as unknown as { __hubDispose?: () => void }).__hubDispose = undefined; clear(root); screens[screen](app); app.expBar(); },
     persist() { if (app.save && app.slot) { try { saveSlot(store, app.slot, app.save); } catch (e) { toast(`存档失败：${(e as Error).message}`); } } },
     savePrefs() { store.set('fb:prefs', JSON.stringify(app.prefs)); audio.setMuted(app.prefs.muted); },
     expBar() { document.querySelectorAll('.exp-bar').forEach((e) => e.remove()); if (app.save?.mode === 'experience' && document.querySelector('.hub, .play-root')) document.body.appendChild(h('div', { class: 'exp-bar' }, '体验模式 · 与正式存档隔离 · 作弊功能已启用')); },
@@ -65,7 +65,7 @@ function renderTitle(app: App) {
   const btn = (label: string, fn: () => void, cls = '') => h('button', { class: `btn ${cls}`, onclick: () => { app.audio.unlock(); fn(); } }, label);
   app.root.appendChild(h('div', { class: 'screen title-screen' }, h('div', { class: 'center' },
     h('div', { class: 'logo' }, GAME_NAME), h('div', { class: 'sub' }, GAME_NAME_EN.toUpperCase()),
-    h('div', { class: 'menu-col', style: { marginTop: '18px' } },
+    h('div', { class: 'menu-panel', style: { marginTop: '18px' } }, h('div', { class: 'menu-col' },
       last ? btn('继续游戏', () => { const s = loadSlot(app.store, last); if (s) { app.save = s; app.slot = last; app.go('hub'); } }, 'primary big') : null,
       btn('新游戏', () => app.go('new'), last ? '' : 'primary big'),
       btn('体验模式（作弊 / 跳转 / 与正式存档隔离）', () => { const m = slotMeta(app.store, 'exp'); if (m) { const s = loadSlot(app.store, 'exp'); if (s) { modal('体验模式', h('p', null, '发现已有体验存档。'), [{ label: '继续体验', cls: 'primary', fn: () => { app.save = s; app.slot = 'exp'; app.go('hub'); } }, { label: '新建体验（覆盖）', fn: () => app.go('new') }, { label: '取消' }]); return; } } app.go('new'); }),
@@ -74,7 +74,7 @@ function renderTitle(app: App) {
       btn('小游戏：投篮练习 / 三分大赛', () => app.go('mini')),
       btn('自定义名单（改队名 / 球员 / 配色 / 能力，导入导出 JSON）', () => app.go('roster')),
       btn('存档管理 / 导入导出', () => app.go('saves')),
-      btn(app.prefs.muted ? '音效：关' : '音效：开', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); })),
+      btn(app.prefs.muted ? '音效：关' : '音效：开', () => { app.prefs.muted = !app.prefs.muted; app.savePrefs(); app.go('title'); }))),
     h('p', { class: 'muted', style: { fontSize: '12px', maxWidth: '520px', textAlign: 'center' } }, '联盟、球队与球员均为虚构。手机请横屏打球、竖屏经营；电脑键盘 WASD + J/K/L。'))));
 }
 

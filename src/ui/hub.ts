@@ -2,8 +2,10 @@ import { h, clear } from './dom';
 import type { App } from './app';
 import { OWNER_GOAL_LABEL } from '../core/finance';
 import { payroll, rosterOf, teamName } from '../core/league';
-import { PHASE_LABEL, type GameSave, type SchedGame, type Team } from '../core/types';
+import { PHASE_LABEL, type GameSave, type Player, type SchedGame, type Team } from '../core/types';
+import { ovr } from '../core/player';
 import { SALARY_CAP, TAX_LINE } from '../core/constants';
+import { mountHubStage, type HubFrameSpec, type HubStageHandle } from './hubstage';
 import { advanceDay, finishDay, finishDraftPhase, rngOf, rosterIssues, standings, startCamp, startNextSeason, userGameToday, userSeriesToday, saveRng } from '../core/season';
 import { applyEventChoice } from '../core/events';
 import { createLive, type LiveGame } from '../core/live/engine';
@@ -32,11 +34,34 @@ export function renderHub(app: App) {
   const s = app.save as GameSave;
   let tab = (app as unknown as { _tab?: string })._tab ?? 'overview';
   const root = h('div', { class: 'hub' });
+  const canvas = h('canvas', { class: 'hub-stage' }) as HTMLCanvasElement;
+  const main = h('div', { class: 'hub-main' });
   const head = h('div', { class: 'hub-head' });
   const tabs = h('div', { class: 'tabs', role: 'tablist' });
   const body = h('div', { class: 'hub-body' });
-  root.append(head, tabs, body);
+  main.append(head, tabs, body);
+  root.append(canvas, main);
   app.root.appendChild(root);
+
+  // 3D 主场大厅背景：用当前阵容里能力最高的球员当常驻人像，切 tab 不重建，只换镜头构图
+  const t0 = s.teams[s.user];
+  const roster0 = rosterOf(s, t0).filter((p) => !p.inj || p.inj.games <= 0);
+  const byOvr0 = [...roster0].sort((a, b) => ovr(b) - ovr(a));
+  const star0 = byOvr0[0];
+  let hubStage: HubStageHandle | null = null;
+  // 总览用较近的半身构图当门面；其余都是表格/列表为主的页面，人像必须收到不挡数据的远景——
+  // 阵容页原先用样张那套近景人像，实测在真实的全列数据表上方会把行文字糊住（截图里号码"47"
+  // 整个盖住好几行），表格宽度和样张那套简化列表完全不是一个量级，不能照搬近景构图。
+  const frameResolver = (aspect: number): HubFrameSpec => (tab === 'overview' ? { mode: 'half', sideBias: aspect < 0.9 ? 0 : -1 }
+    : { mode: 'full', sideBias: 1 });
+  // 中低画质（含手机默认档）退回静态背景：经营页会连续两次建 3D 场景（先大厅、进比赛前再建一次），
+  // 软件渲染下两次 shader 编译叠在一起很容易把加载时间顶到十几秒以上，拖慢的是经营功能而不是比赛体验，
+  // 所以只在高画质时才挂常驻人像，中低画质用 CSS 静态背景（见 styles.css 的 .hub 渐变兜底）。
+  if (star0 && app.prefs.quality === 'high') {
+    const mates0: [Player, Player] = [byOvr0[1] ?? star0, byOvr0[2] ?? star0];
+    hubStage = mountHubStage(canvas, app, { colors: t0.colors, short: t0.abbr, star: star0, mates: mates0 }, frameResolver);
+  }
+  (window as unknown as { __hubDispose?: () => void }).__hubDispose = () => hubStage?.dispose();
 
   const ctx: HubCtx = {
     app, s,
@@ -83,6 +108,7 @@ export function renderHub(app: App) {
     for (const [k, label] of list) tabs.appendChild(h('div', { class: `tab ${tab === k ? 'on' : ''}`, role: 'tab', onclick: () => ctx.go(k) }, label));
     const view = s.career ? ({ overview: renderCareerOverview, train: renderCareerTrain, stats: renderCareerStats, contract: renderCareerContract, team: renderCareerTeam, schedule: renderSchedule, history: renderHistory, system: renderSystem } as Record<string, (c: HubCtx) => HTMLElement>)[tab] ?? renderCareerOverview : { overview: renderOverview, roster: renderRoster, tactics: renderTactics, schedule: renderSchedule, trade: renderTrade, fa: renderFA, draft: renderDraft, finance: renderFinance, history: renderHistory, system: renderSystem, exp: renderExperience }[tab] ?? renderOverview;
     body.appendChild(view(ctx));
+    hubStage?.setResolver(frameResolver);
     app.expBar();
   }
   draw();
@@ -95,6 +121,9 @@ function renderOverview(ctx: HubCtx): HTMLElement {
   const { s, app } = ctx;
   const t = s.teams[s.user];
   const box = h('div', { class: 'grid' });
+  const star = [...rosterOf(s, t).filter((p) => !p.inj || p.inj.games <= 0)].sort((a, b) => ovr(b) - ovr(a))[0];
+  if (star) box.appendChild(h('div', { class: 'card hero-id', style: { gridColumn: '1 / -1' } },
+    h('div', { class: 'tag' }, '当家球星'), h('h2', null, star.name), h('div', { class: 'sub' }, `${star.pos} · ${star.height}cm · 综合 ${ovr(star)}`)));
   box.appendChild(actionCard(ctx));
   // 事件
   if (s.events.length) {
@@ -256,6 +285,10 @@ function startLive(ctx: HubCtx, mode: 'play' | 'coach', ctl: 'team' | 'single', 
     control: mode === 'play' ? { side: userSide, mode: ctl, pid } : null,
   });
   const title = `${s.y} 赛季 · ${s.phase === 'regular' ? `第 ${s.day + 1} 天` : '季后赛'}`;
+  // 不走 app.go()，手动清场前要自己释放经营界面的常驻 3D 背景——否则那个 canvas 虽然被移出 DOM，
+  // rAF 循环和 WebGL 场景还在后台空转，和比赛自己的 3D 场景抢 CPU/GPU（手机竖屏软件渲染下很明显）。
+  (window as unknown as { __hubDispose?: () => void }).__hubDispose?.();
+  (window as unknown as { __hubDispose?: () => void }).__hubDispose = undefined;
   clear(app.root);
   const stop = mountPlay(app.root, {
     g, mode, ctlSide: mode === 'play' ? userSide : null, userSide, career: !!s.career, audio: app.audio, touch: app.touch, quality: app.prefs.quality, title,

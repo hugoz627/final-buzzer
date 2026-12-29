@@ -21,7 +21,10 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .center { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100%; gap:12px; padding:20px; }
 
 /* 标题 */
-.title-screen { background:radial-gradient(1200px 600px at 50% -10%,#1d2b52 0%,#0b0f1a 60%); }
+.title-screen { background:radial-gradient(1200px 600px at 50% -10%,#1d2b52 0%,#0b0f1a 60%),
+  radial-gradient(900px 420px at 50% 120%, rgba(242,106,46,.16) 0%, rgba(11,15,26,0) 60%); }
+.menu-panel { background:rgba(14,19,34,.6); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:18px;
+  backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); box-shadow:0 20px 60px rgba(0,0,0,.4); }
 .logo { font-size:clamp(40px,9vw,84px); font-weight:900; letter-spacing:.08em; background:linear-gradient(180deg,#fff,#ffb347 70%,#f26a2e); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 8px 40px rgba(242,106,46,.35); }
 .sub { letter-spacing:.5em; color:var(--mut); font-size:12px; margin-top:-8px; }
 .menu-col { display:flex; flex-direction:column; gap:10px; width:min(360px,86vw); }
@@ -85,15 +88,25 @@ h1,h2,h3,h4 { margin:.2em 0 .4em; }
 .tb-sw { right:206px; bottom:30px; width:48px; height:48px; font-size:12px; opacity:.8; }
 @media (max-height:420px) { .tb-a { width:80px; height:80px; bottom:14px; right:16px; } .tb-b { right:106px; bottom:12px; width:62px; height:62px; } .tb-c { right:24px; bottom:106px; width:56px; height:56px; } .tb-s { right:100px; bottom:84px; width:50px; height:50px; } .tb-sw{display:none} .joy-base { left:90px; bottom:60px; } }
 
-/* 经营界面 */
-.hub { display:flex; flex-direction:column; height:100%; }
-.hub-head { display:flex; align-items:center; gap:12px; padding:8px 14px; background:var(--bg2); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+/* 经营界面：3D 主场大厅背景常驻，切 tab 只换半透明信息层，不重建 3D 场景。
+   中低画质/无 WebGL 时不挂 3D（见 hub.ts），这里的渐变就是退回的静态背景。 */
+.hub { position:relative; height:100%; overflow:hidden;
+  background:radial-gradient(1100px 560px at 50% -8%,#1d2b52 0%,#0b0f1a 55%),#05060b; }
+.hub-stage { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.hub-head { display:flex; align-items:center; gap:12px; padding:8px 14px; flex-wrap:wrap;
+  background:linear-gradient(180deg, rgba(6,9,16,.88), rgba(6,9,16,.66)); border-bottom:1px solid rgba(255,255,255,.08); position:relative; z-index:2; }
 .hub-head .tm-badge { width:12px; height:28px; border-radius:3px; }
 .hub-head .grow { flex:1; }
-.hub-body { flex:1; overflow:auto; padding:14px; }
-.tabs { display:flex; gap:6px; padding:6px 10px; overflow-x:auto; background:var(--bg2); border-bottom:1px solid var(--line); }
+.hub-body { flex:1; overflow:auto; padding:14px; position:relative; z-index:2; }
+.hub-body .card { background:rgba(18,23,39,.86); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
+.hub-main { position:absolute; inset:0; display:flex; flex-direction:column; }
+.hero-id { background:transparent; border:none; box-shadow:none; padding:4px 2px 10px; }
+.hero-id .tag { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--acc,#ffd55a); text-transform:uppercase; }
+.hero-id h2 { margin:2px 0 4px; font-size:clamp(20px,2.4vw,28px); font-weight:900; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.5); }
+.hero-id .sub { font-size:14px; color:#cfd6ea; }
+.tabs { display:flex; gap:6px; padding:6px 10px; overflow-x:auto; background:rgba(6,9,16,.74); border-bottom:1px solid rgba(255,255,255,.07); position:relative; z-index:2; }
 .tab { padding:7px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; color:var(--mut); border:1px solid transparent; }
-.tab.on { color:var(--txt); background:var(--bg3); border-color:var(--line); }
+.tab.on { color:var(--txt); background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.18); }
 .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
 .kv { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--line); font-size:14px; } .kv:last-child { border:0; }
 .bar { height:8px; background:#222c46; border-radius:5px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--acc2); }

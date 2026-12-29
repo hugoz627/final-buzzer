@@ -10,7 +10,7 @@ import { fmt1, fmtMoney, injPill, kv, modal, ovrBadge, pill, playerCard, table, 
 
 export function renderRoster(ctx: HubCtx): HTMLElement {
   const { s } = ctx; const t = s.teams[s.user];
-  const wrap = h('div');
+  const wrap = h('div', { class: 'card' });
   const ps = rosterOf(s, t).sort((a, b) => ovr(b) - ovr(a));
   const pay = payroll(s, t);
   wrap.appendChild(h('div', { class: 'row', style: { marginBottom: '8px' } },
