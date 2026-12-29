@@ -1,0 +1,17 @@
+{
+  "format": "final-buzzer-roster",
+  "version": 1,
+  "name": "虚构示例",
+  "teams": [
+    {
+      "city": "澜港", "nick": "领航员", "abbr": "LHP",
+      "colors": ["#a0452a", "#f4f1e8"],
+      "players": [
+        { "name": "Aldo Vexmere", "pos": "PG", "age": 24, "height": 188, "num": 7, "pot": 80,
+          "ratings": { "spd": 80, "str": 50, "jmp": 70, "end": 72, "fin": 68, "mid": 70, "thr": 76, "ft": 80, "hnd": 84, "pas": 82, "iq": 74, "pdef": 62, "idef": 35, "stl": 66, "blk": 30, "reb": 38 } },
+        { "name": "Bram Tolkvist", "pos": "C", "age": 27, "height": 213, "num": 21, "pot": 74,
+          "ratings": { "spd": 50, "str": 82, "jmp": 62, "end": 66, "fin": 80, "mid": 45, "thr": 30, "ft": 58, "hnd": 35, "pas": 48, "iq": 70, "pdef": 45, "idef": 84, "stl": 40, "blk": 82, "reb": 86 } }
+      ]
+    }
+  ]
+}

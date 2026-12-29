@@ -8,3 +8,8 @@ test-results/
 .DS_Store
 # 自定义名单只留在本机
 *.roster.local.json
+dist-single/
+shots/
+test-results/
+playwright-report/
+tmp/
